@@ -81,13 +81,15 @@ type LoadResult =
 
 async function loadProduct(slug: string, variantIdStr?: string): Promise<LoadResult> {
   try {
-    // Trường hợp 1: slug là numeric id → resolve sang slug SEO và redirect.
+    // Trường hợp 1: slug là numeric id → resolve sang slug SEO nếu có, không thì render trực tiếp.
     if (/^\d+$/.test(slug)) {
       const id = Number(slug);
       const product = await fetchProductDetailById(id);
-      const query = variantIdStr ? `?variantId=${variantIdStr}` : "";
-      redirect(`/products/${product.slug}${query}`);
-      return { type: "redirect" }; // unreachable, redirect() throws
+      if (product.slug && product.slug.trim().length > 0 && product.slug.trim() !== String(id)) {
+        const query = variantIdStr ? `?variantId=${variantIdStr}` : "";
+        redirect(`/products/${product.slug}${query}`);
+      }
+      return { type: "success", data: product };
     }
 
     // Trường hợp 2: slug SEO → fetch chi tiết.

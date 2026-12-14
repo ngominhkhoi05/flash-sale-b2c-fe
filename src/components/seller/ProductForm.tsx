@@ -6,9 +6,11 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
+import { ExcelBulkImportModal } from "@/components/seller/ExcelBulkImportModal";
 import { formatVND } from "@/lib/utils";
 import {
   getCategories,
+  createSellerCategory,
   createSellerProduct,
   updateSellerProduct,
   getSellerProductDetail,
@@ -30,8 +32,7 @@ interface ProductFormProps {
 interface SkuRowState {
   key: string;
   id?: number;
-  tier1Val: string;
-  tier2Val: string;
+  tierValues: string[];
   sku: string;
   originalPrice: number;
   stockQuantity: number;
@@ -40,6 +41,21 @@ interface SkuRowState {
   isExisting: boolean;
   isMarkedForRemoval?: boolean;
   isNewlyAdded?: boolean;
+}
+
+interface TierGroupState {
+  id: string;
+  name: string;
+  options: string[];
+  newOptionInput: string;
+}
+
+function cartesianProduct(lists: string[][]): string[][] {
+  if (lists.length === 0) return [[]];
+  return lists.reduce<string[][]>(
+    (acc, curr) => acc.flatMap((prefix) => curr.map((item) => [...prefix, item])),
+    [[]]
+  );
 }
 
 function extractTierOptionValue(
@@ -287,6 +303,30 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<number>(1);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [showExcelModal, setShowExcelModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+
+  const handleAddCategoryInline = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    setIsCreatingCategory(true);
+    try {
+      const created = await createSellerCategory({ name: trimmed });
+      setCategories((prev) => {
+        if (prev.some((c) => c.id === created.id)) return prev;
+        return [...prev, created];
+      });
+      setCategoryId(created.id);
+      setNewCategoryName("");
+      setIsCategoryPickerOpen(false);
+      toast.success(`Đã thêm & chọn danh mục "${created.name}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không thể tạo danh mục mới");
+    } finally {
+      setIsCreatingCategory(false);
+    }
+  };
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -500,13 +540,10 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
     Math.random().toString(36).substring(2, 6).toUpperCase()
   );
   const [hasVariations, setHasVariations] = useState(true);
-  const [tier1Name, setTier1Name] = useState("Màu sắc");
-  const [tier1Options, setTier1Options] = useState<string[]>([]);
-  const [newTier1Input, setNewTier1Input] = useState("");
-
-  const [tier2Name, setTier2Name] = useState("Kích thước");
-  const [tier2Options, setTier2Options] = useState<string[]>([]);
-  const [newTier2Input, setNewTier2Input] = useState("");
+  const [tiers, setTiers] = useState<TierGroupState[]>([
+    { id: "tier-1", name: "Màu sắc", options: [], newOptionInput: "" },
+    { id: "tier-2", name: "Kích thước", options: [], newOptionInput: "" },
+  ]);
 
   // SKU Matrix & Overrides
   const [skuOverrides, setSkuOverrides] = useState<
@@ -559,18 +596,14 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
         detail.tierVariationConfigs || detail.tierVariations || [];
       if (configs.length > 0) {
         setHasVariations(true);
-        const t1 = configs[0];
-        if (t1) {
-          setTier1Name(t1.name);
-          setTier1Options(t1.options || []);
-        }
-        const t2 = configs[1];
-        if (t2) {
-          setTier2Name(t2.name);
-          setTier2Options(t2.options || []);
-        } else {
-          setTier2Options([]);
-        }
+        setTiers(
+          configs.map((cfg, idx) => ({
+            id: `tier-${idx + 1}`,
+            name: cfg.name || `Phân loại ${idx + 1}`,
+            options: cfg.options ? [...cfg.options] : [],
+            newOptionInput: "",
+          }))
+        );
       } else {
         setHasVariations(false);
       }
@@ -608,33 +641,27 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           }
         > = {};
 
-        const collectedT1: string[] = configs[0]?.options ? [...configs[0].options] : [];
-        const collectedT2: string[] = configs[1]?.options ? [...configs[1].options] : [];
+        const collectedByTier: string[][] = configs.map((c) =>
+          c?.options ? [...c.options] : []
+        );
 
         detail.variants.forEach((v) => {
           const attrs = v.attributes || {};
-          let t1Val = extractTierOptionValue(configs[0], attrs);
-          let t2Val = extractTierOptionValue(configs[1], attrs);
+          const parts = v.variantName
+            ? v.variantName.split(/[,/-]/).map((s) => s.trim())
+            : [];
 
-          // Fallback trích xuất từ variantName nếu attributes chưa map chuẩn
-          if ((!t1Val || (configs.length > 1 && !t2Val)) && v.variantName) {
-            const parts = v.variantName.split(/[,/-]/).map((s) => s.trim());
-            if (!t1Val && parts.length >= 1) t1Val = parts[0];
-            if (!t2Val && parts.length >= 2) t2Val = parts[1];
-          }
-
-          if (t1Val && !collectedT1.includes(t1Val)) collectedT1.push(t1Val);
-          if (t2Val && configs.length > 1 && !collectedT2.includes(t2Val)) collectedT2.push(t2Val);
+          const tierVals = configs.map((cfg, idx) => {
+            const val = extractTierOptionValue(cfg, attrs) || parts[idx] || "";
+            if (val && !collectedByTier[idx].includes(val)) {
+              collectedByTier[idx].push(val);
+            }
+            return val;
+          });
 
           const rowKey =
-            configs.length > 1
-              ? t1Val && t2Val
-                ? `${t1Val}-${t2Val}`
-                : "default"
-              : configs.length === 1
-              ? t1Val
-                ? `${t1Val}-Mặc định`
-                : "default"
+            configs.length > 0 && tierVals.some(Boolean)
+              ? tierVals.map((val) => val || "Mặc định").join("||")
               : "default";
 
           initialOverrides[rowKey] = {
@@ -648,8 +675,19 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           };
         });
 
-        if (collectedT1.length > 0) setTier1Options(collectedT1);
-        if (collectedT2.length > 0) setTier2Options(collectedT2);
+        if (configs.length > 0) {
+          setTiers((prev) =>
+            configs.map((cfg, idx) => ({
+              id: prev[idx]?.id || `tier-${idx + 1}`,
+              name: cfg.name || `Phân loại ${idx + 1}`,
+              options:
+                collectedByTier[idx]?.length > 0
+                  ? collectedByTier[idx]
+                  : cfg.options || [],
+              newOptionInput: "",
+            }))
+          );
+        }
 
         setSkuOverrides(initialOverrides);
       }
@@ -687,15 +725,14 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
 
   // Compute SKU Matrix dynamically without cascading renders
   const skuMatrix: SkuRowState[] = useMemo(() => {
-    if (!hasVariations) {
+    if (!hasVariations || tiers.length === 0) {
       const def = skuOverrides["default"];
       const price = def?.originalPrice ?? (Number(batchPrice) || 149000);
       return [
         {
           key: "default",
           id: def?.id,
-          tier1Val: "Mặc định",
-          tier2Val: "-",
+          tierValues: ["Mặc định"],
           sku: def?.sku || (mode === "edit" ? "SKU-DEFAULT" : `SKU-${skuSeed}`),
           originalPrice: price,
           stockQuantity: def?.stockQuantity ?? (Number(batchStock) || 50),
@@ -714,52 +751,55 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
         .replace(/[^a-zA-Z0-9]/g, "")
         .toUpperCase();
 
-    const t1List = tier1Options.length > 0 ? tier1Options : ["Mặc định"];
-    const t2List = tier2Options.length > 0 ? tier2Options : ["Mặc định"];
+    const optionLists = tiers.map((t) =>
+      t.options.length > 0 ? t.options : ["Mặc định"]
+    );
+    const combinations = cartesianProduct(optionLists);
     const rows: SkuRowState[] = [];
 
-    for (const t1 of t1List) {
-      for (const t2 of t2List) {
-        const rowKey = `${t1}-${t2}`;
-        const ov = skuOverrides[rowKey];
-        const price = ov?.originalPrice ?? (Number(batchPrice) || 149000);
-        const stock = ov?.stockQuantity ?? (Number(batchStock) || 50);
-        const p1 = normalizeSkuPart(t1).slice(0, 3) || "SKU";
-        const p2 = normalizeSkuPart(t2).slice(0, 3) || "DEF";
-        const defaultSku =
-          mode === "edit"
-            ? `SKU-${productId || "PRD"}-${p1}-${p2}`
-            : `AT-${skuSeed}-${p1}-${p2}`;
+    for (const combo of combinations) {
+      const rowKey = combo.join("||");
+      const ov = skuOverrides[rowKey];
+      const price = ov?.originalPrice ?? (Number(batchPrice) || 149000);
+      const stock = ov?.stockQuantity ?? (Number(batchStock) || 50);
+      const skuParts = combo
+        .map((v, idx) => normalizeSkuPart(v).slice(0, 3) || (idx === 0 ? "SKU" : "DEF"))
+        .join("-");
+      const defaultSku =
+        mode === "edit"
+          ? `SKU-${productId || "PRD"}-${skuParts}`
+          : `AT-${skuSeed}-${skuParts}`;
 
-        const isFromDb = ov?.id !== undefined;
-        const isMarkedForRemoval = isFromDb && !!ov?.isMarkedForRemoval;
+      const isFromDb = ov?.id !== undefined;
+      const isMarkedForRemoval = isFromDb && !!ov?.isMarkedForRemoval;
 
-        // Nếu đã gán isExisting thì dùng; nếu chưa thì trong edit mode chỉ dòng có id từ DB mới là existing
-        const isExisting =
-          ov?.isExisting !== undefined
-            ? ov.isExisting
-            : mode === "create" || isFromDb;
+      const isExisting =
+        ov?.isExisting !== undefined
+          ? ov.isExisting
+          : mode === "create" || isFromDb;
 
-        const isNewlyAdded = !isFromDb && isExisting;
+      const isNewlyAdded = !isFromDb && isExisting;
 
-        rows.push({
-          key: rowKey,
-          id: ov?.id,
-          tier1Val: t1,
-          tier2Val: t2 === "Mặc định" ? "-" : t2,
-          sku: ov?.sku || defaultSku,
-          originalPrice: price,
-          stockQuantity: stock,
-          isActive: isMarkedForRemoval ? false : (ov?.isActive ?? true),
-          priceError: !isMarkedForRemoval && price <= 0 ? "Giá phải lớn hơn 0" : undefined,
-          isExisting,
-          isMarkedForRemoval,
-          isNewlyAdded,
-        });
-      }
+      const displayValues = combo.map((val, idx) =>
+        idx > 0 && val === "Mặc định" && tiers[idx].options.length === 0 ? "-" : val
+      );
+
+      rows.push({
+        key: rowKey,
+        id: ov?.id,
+        tierValues: displayValues,
+        sku: ov?.sku || defaultSku,
+        originalPrice: price,
+        stockQuantity: stock,
+        isActive: isMarkedForRemoval ? false : (ov?.isActive ?? true),
+        priceError: !isMarkedForRemoval && price <= 0 ? "Giá phải lớn hơn 0" : undefined,
+        isExisting,
+        isMarkedForRemoval,
+        isNewlyAdded,
+      });
     }
     return rows;
-  }, [hasVariations, tier1Options, tier2Options, skuOverrides, batchPrice, batchStock, mode, skuSeed, productId]);
+  }, [hasVariations, tiers, skuOverrides, batchPrice, batchStock, mode, skuSeed, productId]);
 
   // Danh sách biến thể đang kinh doanh (đưa các biến thể mới thêm xuống DƯỚI CÙNG)
   const existingSkuRows = useMemo(() => {
@@ -797,28 +837,52 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
     toast.success(`Đã áp dụng giá và kho cho ${existingSkuRows.length} SKU đang kinh doanh!`);
   };
 
-  // Add tier 1 option
-  const handleAddTier1 = () => {
-    const val = newTier1Input.trim();
-    if (!val || tier1Options.includes(val)) return;
-    setTier1Options([...tier1Options, val]);
-    setNewTier1Input("");
+  // Dynamic Tier Group Handlers
+  const handleAddTierGroup = () => {
+    setTiers((prev) => [
+      ...prev,
+      {
+        id: `tier-${Date.now()}`,
+        name: `Phân loại ${prev.length + 1}`,
+        options: [],
+        newOptionInput: "",
+      },
+    ]);
   };
 
-  const handleRemoveTier1 = (opt: string) => {
-    setTier1Options(tier1Options.filter((o) => o !== opt));
+  const handleRemoveTierGroup = (tierIdx: number) => {
+    setTiers((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== tierIdx) : prev));
   };
 
-  // Add tier 2 option
-  const handleAddTier2 = () => {
-    const val = newTier2Input.trim();
-    if (!val || tier2Options.includes(val)) return;
-    setTier2Options([...tier2Options, val]);
-    setNewTier2Input("");
+  const handleTierNameChange = (tierIdx: number, value: string) => {
+    setTiers((prev) =>
+      prev.map((t, i) => (i === tierIdx ? { ...t, name: value } : t))
+    );
   };
 
-  const handleRemoveTier2 = (opt: string) => {
-    setTier2Options(tier2Options.filter((o) => o !== opt));
+  const handleTierInputChange = (tierIdx: number, value: string) => {
+    setTiers((prev) =>
+      prev.map((t, i) => (i === tierIdx ? { ...t, newOptionInput: value } : t))
+    );
+  };
+
+  const handleAddTierOption = (tierIdx: number) => {
+    setTiers((prev) =>
+      prev.map((t, i) => {
+        if (i !== tierIdx) return t;
+        const val = t.newOptionInput.trim();
+        if (!val || t.options.includes(val)) return t;
+        return { ...t, options: [...t.options, val], newOptionInput: "" };
+      })
+    );
+  };
+
+  const handleRemoveTierOption = (tierIdx: number, opt: string) => {
+    setTiers((prev) =>
+      prev.map((t, i) =>
+        i === tierIdx ? { ...t, options: t.options.filter((o) => o !== opt) } : t
+      )
+    );
   };
 
   // Image Upload Handlers (Local computer file picker & Drag/Drop)
@@ -1069,7 +1133,8 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
 
     const invalidRow = activeSellingRows.find((r) => r.originalPrice <= 0);
     if (invalidRow) {
-      const msg = `Biến thể [${invalidRow.tier1Val} - ${invalidRow.tier2Val}] có giá bán không hợp lệ (phải > 0).`;
+      const label = invalidRow.tierValues.filter((v) => v && v !== "-").join(" - ") || "Mặc định";
+      const msg = `Biến thể [${label}] có giá bán không hợp lệ (phải > 0).`;
       setErrorMessage(msg);
       toast.error(msg);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1079,36 +1144,48 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
     setIsSubmitting(true);
 
     try {
-      // 1. Chuẩn hóa cấu hình phân loại tierVariationConfigs
+      // 1. Chuẩn hóa cấu hình phân loại tierVariationConfigs (hỗ trợ N tầng)
       let tierVariationConfigs: { name: string; options: string[] }[] = [];
 
       if (hasVariations) {
-        const cleanT1Options = Array.from(
-          new Set(tier1Options.map((o) => o.trim()).filter((o) => o.length > 0))
-        );
-        const cleanT2Options = Array.from(
-          new Set(tier2Options.map((o) => o.trim()).filter((o) => o.length > 0))
-        );
+        const activeTierIndices: number[] = [];
+        tiers.forEach((tier, idx) => {
+          const cleanOptions = Array.from(
+            new Set(tier.options.map((o) => o.trim()).filter((o) => o.length > 0))
+          );
+          if (cleanOptions.length > 0) {
+            activeTierIndices.push(idx);
+            tierVariationConfigs.push({
+              name: tier.name.trim() || `Phân loại ${idx + 1}`,
+              options: cleanOptions,
+            });
+          }
+        });
 
-        if (cleanT1Options.length > 0) {
-          tierVariationConfigs.push({
-            name: tier1Name.trim() || "Phân loại 1",
-            options: cleanT1Options,
-          });
-        }
-        if (cleanT2Options.length > 0) {
-          tierVariationConfigs.push({
-            name: tier2Name.trim() || "Phân loại 2",
-            options: cleanT2Options,
-          });
+        // 2. Xây dựng danh sách biến thể gửi lên máy chủ
+        if (tierVariationConfigs.length === 0) {
+          // Backend quy định: nếu tierVariationConfigs rỗng thì variantCount bắt buộc = 1
+          const primaryRow = existingSkuRows[0];
+          const variants: CreateProductVariantDto[] = [
+            {
+              id: primaryRow?.id,
+              sku: primaryRow?.sku || (mode === "edit" ? "SKU-DEFAULT" : `SKU-${skuSeed}`),
+              variantName: "Mặc định",
+              originalPrice: primaryRow?.originalPrice || Number(batchPrice) || 149000,
+              stockQuantity: primaryRow?.stockQuantity ?? Number(batchStock) ?? 50,
+              status: "ACTIVE",
+              attributes: {},
+            },
+          ];
+          // Dùng biến variants bên dưới
+          tierVariationConfigs = [];
+          void variants;
         }
       }
 
-      // 2. Xây dựng danh sách biến thể gửi lên máy chủ
       let variants: CreateProductVariantDto[] = [];
 
       if (!hasVariations || tierVariationConfigs.length === 0) {
-        // Backend quy định: nếu tierVariationConfigs rỗng thì variantCount bắt buộc = 1
         tierVariationConfigs = [];
         const primaryRow = existingSkuRows[0];
         variants = [
@@ -1123,41 +1200,34 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           },
         ];
       } else {
-        // Tự động kiểm tra nếu có tầng 2 từ dữ liệu các biến thể thực tế
-        const distinctT2Vals = Array.from(
-          new Set(
-            existingSkuRows
-              .map((r) => (r.tier2Val || "").trim())
-              .filter((v) => v && v !== "-" && v !== "Mặc định")
-          )
-        );
+        const activeTierEntries = tiers
+          .map((tier, idx) => ({
+            idx,
+            name: tier.name.trim() || `Phân loại ${idx + 1}`,
+            options: Array.from(new Set(tier.options.map((o) => o.trim()).filter(Boolean))),
+          }))
+          .filter((entry) => entry.options.length > 0);
 
-        if (distinctT2Vals.length > 0 && tierVariationConfigs.length === 1) {
-          tierVariationConfigs.push({
-            name: tier2Name.trim() || "Phân loại 2",
-            options: distinctT2Vals,
-          });
-        }
+        tierVariationConfigs = activeTierEntries.map((entry) => ({
+          name: entry.name,
+          options: [...entry.options],
+        }));
 
-        const t1Config = tierVariationConfigs[0];
-        const t2Config = tierVariationConfigs.length > 1 ? tierVariationConfigs[1] : undefined;
-
-        // Tự động kiểm tra và bổ sung các option còn thiếu từ existingSkuRows
-        // để đảm bảo 100% không bao giờ bị lỗi INVALID_TIER_VARIATION từ backend
+        // Đồng bộ bổ sung option còn thiếu từ existingSkuRows để tránh lỗi INVALID_TIER_VARIATION
         existingSkuRows.forEach((r) => {
-          const t1Val = (r.tier1Val || "").trim();
-          if (t1Val && t1Val !== "Mặc định" && !t1Config.options.includes(t1Val)) {
-            t1Config.options.push(t1Val);
-          }
-          if (t2Config) {
-            const t2Val = (r.tier2Val || "").trim();
-            if (t2Val && t2Val !== "-" && t2Val !== "Mặc định" && !t2Config.options.includes(t2Val)) {
-              t2Config.options.push(t2Val);
+          activeTierEntries.forEach((entry, cfgIdx) => {
+            const val = (r.tierValues[entry.idx] || "").trim();
+            if (
+              val &&
+              val !== "-" &&
+              val !== "Mặc định" &&
+              !tierVariationConfigs[cfgIdx].options.includes(val)
+            ) {
+              tierVariationConfigs[cfgIdx].options.push(val);
             }
-          }
+          });
         });
 
-        // Đảm bảo không có option rỗng
         tierVariationConfigs.forEach((cfg) => {
           cfg.options = Array.from(new Set(cfg.options.map((o) => o.trim()).filter(Boolean)));
           if (cfg.options.length === 0) {
@@ -1165,23 +1235,28 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           }
         });
 
-        variants = existingSkuRows.map((r) => ({
-          id: r.id,
-          sku: r.sku,
-          variantName:
-            r.tier2Val && r.tier2Val !== "-"
-              ? `${r.tier1Val}, ${r.tier2Val}`
-              : r.tier1Val,
-          originalPrice: r.originalPrice,
-          stockQuantity: r.isMarkedForRemoval ? 0 : r.stockQuantity,
-          status: r.isMarkedForRemoval ? "INACTIVE" : r.isActive ? "ACTIVE" : "INACTIVE",
-          attributes: {
-            [t1Config.name]: r.tier1Val,
-            ...(t2Config && r.tier2Val && r.tier2Val !== "-"
-              ? { [t2Config.name]: r.tier2Val }
-              : {}),
-          },
-        }));
+        variants = existingSkuRows.map((r) => {
+          const attributes: Record<string, string> = {};
+          const nameParts: string[] = [];
+
+          activeTierEntries.forEach((entry) => {
+            const val = (r.tierValues[entry.idx] || "").trim();
+            if (val && val !== "-") {
+              attributes[entry.name] = val;
+              nameParts.push(val);
+            }
+          });
+
+          return {
+            id: r.id,
+            sku: r.sku,
+            variantName: nameParts.join(", ") || "Mặc định",
+            originalPrice: r.originalPrice,
+            stockQuantity: r.isMarkedForRemoval ? 0 : r.stockQuantity,
+            status: r.isMarkedForRemoval ? "INACTIVE" : r.isActive ? "ACTIVE" : "INACTIVE",
+            attributes,
+          };
+        });
 
         // Đảm bảo số lượng biến thể không vượt quá giới hạn tích số phân loại (maxPossibleVariants)
         let maxPossible = tierVariationConfigs.reduce(
@@ -1199,12 +1274,14 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
       }
 
       let savedId = productId;
+      const externalImageUrls = images.filter((img) => /^https?:\/\//i.test(img));
       if (mode === "create") {
         const payload: CreateProductPayload = {
           categoryId,
           name: name.trim(),
           description: description.trim(),
-          imageUrl: images[0]?.startsWith("http") ? images[0] : undefined,
+          imageUrl: externalImageUrls[0] || undefined,
+          imageUrls: externalImageUrls.length > 0 ? externalImageUrls : undefined,
           tierVariationConfigs,
           variants,
         };
@@ -1215,7 +1292,8 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           categoryId,
           name: name.trim(),
           description: description.trim(),
-          imageUrl: images[0]?.startsWith("http") ? images[0] : undefined,
+          imageUrl: externalImageUrls[0] || undefined,
+          imageUrls: externalImageUrls.length > 0 ? externalImageUrls : undefined,
           status: targetStatus,
           tierVariationConfigs,
           variants,
@@ -1351,7 +1429,8 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
         <div className="flex items-center gap-2.5 self-start md:self-auto">
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-lowest text-secondary shadow-sm hover:text-on-surface hover:bg-surface-container-low transition-all font-body-md text-body-sm"
+            onClick={() => setShowExcelModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-lowest text-secondary shadow-sm hover:text-on-surface hover:bg-surface-container-low transition-all font-body-md text-body-sm cursor-pointer"
           >
             <MaterialSymbol name="file_upload" size="[18px]" />
             <span>Nhập Excel (Hàng loạt)</span>
@@ -1668,6 +1747,29 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                         </button>
                       ))}
                     </div>
+                    <div className="mt-2 pt-2 border-t border-outline-variant/30 flex items-center gap-1.5 px-1">
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleAddCategoryInline();
+                          }
+                        }}
+                        placeholder="+ Nhập tên danh mục mới..."
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={isCreatingCategory || !newCategoryName.trim()}
+                        onClick={() => void handleAddCategoryInline()}
+                        className="px-3 py-1.5 rounded bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {isCreatingCategory ? "Đang tạo..." : "Thêm"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1843,149 +1945,103 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
 
             {hasVariations && (
               <>
-                {/* TIER 1 */}
-                <div className="rounded-xl bg-surface-container-low/50 p-space-md border border-outline-variant/30 flex flex-col gap-space-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex px-2 py-0.5 rounded bg-emerald-600 text-white font-label-sm text-label-sm font-semibold uppercase">
-                        Tầng 1
-                      </span>
-                      <span className="font-headline-md text-body-md text-on-surface font-semibold">
-                        Nhóm phân loại:
-                      </span>
-                      <input
-                        type="text"
-                        value={tier1Name}
-                        onChange={(e) => setTier1Name(e.target.value)}
-                        className="h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-body-md text-body-sm text-on-surface focus:border-emerald-500 focus:outline-none font-semibold w-40"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 pt-1">
-                    <span className="font-label-sm text-label-sm text-secondary uppercase tracking-wider">
-                      Danh sách {tier1Name}:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {tier1Options.map((opt) => (
-                        <div
-                          key={opt}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-xs"
-                        >
-                          <span className="font-body-md text-body-sm font-medium text-on-surface">
-                            {opt}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTier1(opt)}
-                            className="text-secondary hover:text-error ml-1"
-                          >
-                            <MaterialSymbol name="close" size="[16px]" />
-                          </button>
-                        </div>
-                      ))}
-
-                      {/* Add Tier 1 Input */}
-                      <div className="flex items-center gap-1.5">
+                {tiers.map((tier, tierIdx) => (
+                  <div
+                    key={tier.id}
+                    className="rounded-xl bg-surface-container-low/50 p-space-md border border-outline-variant/30 flex flex-col gap-space-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex px-2 py-0.5 rounded bg-emerald-600 text-white font-label-sm text-label-sm font-semibold uppercase">
+                          Tầng {tierIdx + 1}
+                        </span>
+                        <span className="font-headline-md text-body-md text-on-surface font-semibold">
+                          Nhóm phân loại:
+                        </span>
                         <input
                           type="text"
-                          value={newTier1Input}
-                          onChange={(e) => setNewTier1Input(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleAddTier1();
-                            }
-                          }}
-                          placeholder={`+ Nhập thêm ${tier1Name}...`}
-                          className="h-9 px-3 rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest/80 text-body-sm font-body-md text-on-surface focus:border-emerald-500 focus:outline-none w-48 transition-all"
+                          value={tier.name}
+                          onChange={(e) => handleTierNameChange(tierIdx, e.target.value)}
+                          placeholder={`Phân loại ${tierIdx + 1}`}
+                          className="h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-body-md text-body-sm text-on-surface focus:border-emerald-500 focus:outline-none font-semibold w-44"
                         />
-                        {newTier1Input.trim() && (
-                          <button
-                            type="button"
-                            onClick={handleAddTier1}
-                            className="h-9 px-2.5 bg-emerald-600 text-white rounded-lg text-body-sm font-semibold"
+                      </div>
+
+                      {tiers.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTierGroup(tierIdx)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-error hover:bg-red-50 transition-colors cursor-pointer"
+                        >
+                          <MaterialSymbol name="delete_outline" size="[16px]" />
+                          <span>Xóa nhóm</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-1">
+                      <span className="font-label-sm text-label-sm text-secondary uppercase tracking-wider">
+                        Danh sách {tier.name || `Phân loại ${tierIdx + 1}`}:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {tier.options.map((opt) => (
+                          <div
+                            key={opt}
+                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-xs"
                           >
-                            Thêm
-                          </button>
-                        )}
+                            <span className="font-body-md text-body-sm font-medium text-on-surface">
+                              {opt}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTierOption(tierIdx, opt)}
+                              className="text-secondary hover:text-error ml-1 cursor-pointer"
+                            >
+                              <MaterialSymbol name="close" size="[16px]" />
+                            </button>
+                          </div>
+                        ))}
+
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={tier.newOptionInput}
+                            onChange={(e) => handleTierInputChange(tierIdx, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddTierOption(tierIdx);
+                              }
+                            }}
+                            placeholder={`+ Nhập thêm ${tier.name || `phân loại ${tierIdx + 1}`}...`}
+                            className="h-9 px-3 rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest/80 text-body-sm font-body-md text-on-surface focus:border-emerald-500 focus:outline-none w-48 transition-all"
+                          />
+                          {tier.newOptionInput.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => handleAddTierOption(tierIdx)}
+                              className="h-9 px-2.5 bg-emerald-600 text-white rounded-lg text-body-sm font-semibold cursor-pointer"
+                            >
+                              Thêm
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                ))}
 
-                {/* TIER 2 */}
-                <div className="rounded-xl bg-surface-container-low/50 p-space-md border border-outline-variant/30 flex flex-col gap-space-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex px-2 py-0.5 rounded bg-emerald-600 text-white font-label-sm text-label-sm font-semibold uppercase">
-                        Tầng 2
-                      </span>
-                      <span className="font-headline-md text-body-md text-on-surface font-semibold">
-                        Nhóm phân loại:
-                      </span>
-                      <input
-                        type="text"
-                        value={tier2Name}
-                        onChange={(e) => setTier2Name(e.target.value)}
-                        className="h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant/40 font-body-md text-body-sm text-on-surface focus:border-emerald-500 focus:outline-none font-semibold w-40"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 pt-1">
-                    <span className="font-label-sm text-label-sm text-secondary uppercase tracking-wider">
-                      Danh sách {tier2Name}:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {tier2Options.map((opt) => (
-                        <div
-                          key={opt}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-xs font-data-tabular text-body-sm font-semibold text-on-surface"
-                        >
-                          <span>{opt}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTier2(opt)}
-                            className="text-secondary hover:text-error"
-                          >
-                            <MaterialSymbol name="close" size="[16px]" />
-                          </button>
-                        </div>
-                      ))}
-
-                      {/* Add Tier 2 Input */}
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={newTier2Input}
-                          onChange={(e) => setNewTier2Input(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleAddTier2();
-                            }
-                          }}
-                          placeholder={`+ Nhập thêm ${tier2Name}...`}
-                          className="h-9 px-3 rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest/80 text-body-sm font-body-md text-on-surface focus:border-emerald-500 focus:outline-none w-40 transition-all"
-                        />
-                        {newTier2Input.trim() && (
-                          <button
-                            type="button"
-                            onClick={handleAddTier2}
-                            className="h-9 px-2.5 bg-emerald-600 text-white rounded-lg text-body-sm font-semibold"
-                          >
-                            Thêm
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-1 flex items-center justify-between">
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={handleAddTierGroup}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dashed border-emerald-500 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100/70 font-label-md text-body-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <MaterialSymbol name="add_circle_outline" size="[18px]" />
+                    <span>+ Thêm nhóm phân loại</span>
+                  </button>
                   <span className="font-body-sm text-label-sm text-secondary">
-                    Tối đa 2 tầng thuộc tính SPU • Tối đa 50 biến thể SKU tổng cộng
+                    Hỗ trợ nhiều tầng thuộc tính SPU • Tự động sinh tổ hợp biến thể SKU
                   </span>
                 </div>
               </>
@@ -2018,7 +2074,9 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                   </div>
                   <p className="font-body-sm text-label-sm text-secondary">
                     {hasVariations
-                      ? `Phân loại ${tier1Options.length} ${tier1Name} × ${tier2Options.length} ${tier2Name}. Chỉ các biến thể được chọn mới lưu vào hệ thống.`
+                      ? `Phân loại ${tiers
+                          .map((t, i) => `${Math.max(t.options.length, 1)} ${t.name || `Phân loại ${i + 1}`}`)
+                          .join(" × ")}. Chỉ các biến thể được chọn mới lưu vào hệ thống.`
                       : "Sản phẩm không có phân loại thuộc tính."}
                   </p>
                 </div>
@@ -2073,8 +2131,13 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
               <table className="w-full text-left border-collapse min-w-[760px]">
                 <thead>
                   <tr className="bg-surface-container-low text-secondary font-label-sm text-label-sm uppercase tracking-wider border-b border-outline-variant/30">
-                    <th className="py-3 px-4 w-32">{tier1Name}</th>
-                    <th className="py-3 px-3 w-24">{tier2Name}</th>
+                    {(hasVariations ? tiers : [{ id: "default", name: "Phân loại" }]).map(
+                      (tier, idx) => (
+                        <th key={tier.id} className="py-3 px-4 w-32">
+                          {tier.name || `Phân loại ${idx + 1}`}
+                        </th>
+                      )
+                    )}
                     <th className="py-3 px-4 w-44">Mã SKU người bán</th>
                     <th className="py-3 px-4 w-44">
                       Giá bán (₫) <span className="text-tertiary">*</span>
@@ -2089,7 +2152,10 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                 <tbody className="divide-y divide-outline-variant/20 font-body-md text-body-sm text-on-surface">
                   {visibleExistingRows.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-secondary italic">
+                      <td
+                        colSpan={(hasVariations ? tiers.length : 1) + 5}
+                        className="py-8 text-center text-secondary italic"
+                      >
                         Chưa có biến thể nào được chọn để kinh doanh. Hãy bấm &quot;+ Thêm SKU&quot; ở danh sách bên dưới.
                       </td>
                     </tr>
@@ -2111,36 +2177,41 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                               : "hover:bg-surface-container-low/40"
                           }`}
                         >
-                          <td className="py-3 px-4 font-semibold text-on-surface">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={isRed ? "line-through text-red-700/80" : ""}>
-                                {row.tier1Val}
-                              </span>
-                              {isRed && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">
-                                  Ngừng bán
+                          {row.tierValues.map((val, valIdx) =>
+                            valIdx === 0 ? (
+                              <td key={`${row.key}-t0`} className="py-3 px-4 font-semibold text-on-surface">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={isRed ? "line-through text-red-700/80" : ""}>
+                                    {val}
+                                  </span>
+                                  {isRed && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">
+                                      Ngừng bán
+                                    </span>
+                                  )}
+                                  {isGreen && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      Mới thêm
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            ) : (
+                              <td key={`${row.key}-t${valIdx}`} className="py-2.5 px-3 font-data-tabular font-bold text-on-surface">
+                                <span
+                                  className={`px-2 py-0.5 rounded font-semibold ${
+                                    isRed
+                                      ? "bg-red-100 text-red-700 line-through"
+                                      : isGreen
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-surface-container-low"
+                                  }`}
+                                >
+                                  {val}
                                 </span>
-                              )}
-                              {isGreen && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                  Mới thêm
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 font-data-tabular font-bold text-on-surface">
-                            <span
-                              className={`px-2 py-0.5 rounded font-semibold ${
-                                isRed
-                                  ? "bg-red-100 text-red-700 line-through"
-                                  : isGreen
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-surface-container-low"
-                              }`}
-                            >
-                              {row.tier2Val}
-                            </span>
-                          </td>
+                              </td>
+                            )
+                          )}
                           <td className="py-2.5 px-4">
                             <input
                               type="text"
@@ -2323,8 +2394,11 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                   <table className="w-full text-left border-collapse min-w-[760px] opacity-65 hover:opacity-100 transition-opacity">
                     <thead>
                       <tr className="bg-surface-container-low/80 text-secondary font-label-sm text-label-sm uppercase tracking-wider border-b border-outline-variant/20">
-                        <th className="py-2.5 px-4 w-32">{tier1Name}</th>
-                        <th className="py-2.5 px-3 w-24">{tier2Name}</th>
+                        {tiers.map((tier, idx) => (
+                          <th key={tier.id} className="py-2.5 px-4 w-32">
+                            {tier.name || `Phân loại ${idx + 1}`}
+                          </th>
+                        ))}
                         <th className="py-2.5 px-4 w-44">Mã SKU đề xuất</th>
                         <th className="py-2.5 px-4 w-44">Giá bán dự kiến</th>
                         <th className="py-2.5 px-4 w-32">Kho dự kiến</th>
@@ -2337,14 +2411,19 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
                           key={row.key}
                           className="hover:bg-surface-container-low/60 transition-colors"
                         >
-                          <td className="py-2.5 px-4 font-medium text-on-surface/70">
-                            {row.tier1Val}
-                          </td>
-                          <td className="py-2 px-3 font-data-tabular">
-                            <span className="px-2 py-0.5 rounded bg-surface-container-low/80 font-medium">
-                              {row.tier2Val}
-                            </span>
-                          </td>
+                          {row.tierValues.map((val, valIdx) =>
+                            valIdx === 0 ? (
+                              <td key={`${row.key}-u0`} className="py-2.5 px-4 font-medium text-on-surface/70">
+                                {val}
+                              </td>
+                            ) : (
+                              <td key={`${row.key}-u${valIdx}`} className="py-2 px-3 font-data-tabular">
+                                <span className="px-2 py-0.5 rounded bg-surface-container-low/80 font-medium">
+                                  {val}
+                                </span>
+                              </td>
+                            )
+                          )}
                           <td className="py-2 px-4 font-mono text-[12px] text-secondary">
                             {row.sku}
                           </td>
@@ -2773,6 +2852,15 @@ export function ProductForm({ mode, productId }: ProductFormProps) {
           </button>
         </div>
       </div>
+
+      <ExcelBulkImportModal
+        open={showExcelModal}
+        onClose={() => setShowExcelModal(false)}
+        categories={categories}
+        onCategoryCreated={(cat) => {
+          setCategories((prev) => (prev.some((c) => c.id === cat.id) ? prev : [...prev, cat]));
+        }}
+      />
     </div>
   );
 }

@@ -12,7 +12,7 @@
  *  1. Brand (logo + tagline + "100% Authentic" trust badge)
  *  2. Customer Care (hotline + email + 4 quick links)
  *  3. Payment & Shipping (6 payment pills + 4 shipping partner pills)
- *  4. Follow & Download App (QR placeholder + App Store + Google Play + Bộ Công Thương badge)
+ *  4. Follow & Download App (QR placeholder + App Store + Google Play + Academic project notice)
  *
  * Bottom bar: copyright (left) + 3 legal links (right).
  *
@@ -91,36 +91,30 @@ export function StorefrontFooter() {
               </div>
             </div>
             <div className="flex flex-col gap-1.5 pt-1">
-              <a
+              <Link
                 href="/support"
                 className="text-on-surface-variant hover:text-primary text-body-sm transition-colors"
               >
                 {tfLinks("helpCenter")}
-              </a>
-              <a
-                href={ROUTES.MAINTENANCE(
-                  MAINTENANCE_FEATURE_CODES.HELP_SHOPPING_GUIDE,
-                )}
+              </Link>
+              <Link
+                href="/help/shopping-guide"
                 className="text-on-surface-variant hover:text-primary text-body-sm transition-colors"
               >
                 {tfLinks("shoppingGuide")}
-              </a>
-              <a
-                href={ROUTES.MAINTENANCE(
-                  MAINTENANCE_FEATURE_CODES.HELP_SHIPPING_POLICY,
-                )}
+              </Link>
+              <Link
+                href="/help/shipping-policy"
                 className="text-on-surface-variant hover:text-primary text-body-sm transition-colors"
               >
                 {tfLinks("shippingPolicy")}
-              </a>
-              <a
-                href={ROUTES.MAINTENANCE(
-                  MAINTENANCE_FEATURE_CODES.HELP_RETURN_POLICY,
-                )}
+              </Link>
+              <Link
+                href="/help/return-policy"
                 className="text-on-surface-variant hover:text-primary text-body-sm transition-colors"
               >
                 {tfLinks("returnPolicy")}
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -192,9 +186,9 @@ export function StorefrontFooter() {
               </div>
             </div>
             <div className="mt-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface-container-high text-primary rounded text-label-sm font-semibold">
-                <MaterialSymbol name="verified" size="[16px]" label="Verified" />
-                {tf("ministryCert")}
+              <div className="inline-flex items-start gap-1.5 px-3 py-1.5 bg-surface-container-high text-primary rounded text-label-sm font-semibold leading-snug">
+                <MaterialSymbol name="school" size="[16px]" label="Project" className="shrink-0 mt-0.5" />
+                <span>{tf("ministryCert")}</span>
               </div>
             </div>
           </div>

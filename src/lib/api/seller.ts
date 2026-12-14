@@ -1065,6 +1065,20 @@ export async function getCategories(): Promise<CategoryItem[]> {
 }
 
 /**
+ * 9b. Tạo nhanh danh mục mới cho Người bán (KHỚP BE: POST /api/v1/seller/categories)
+ */
+export async function createSellerCategory(payload: {
+  name: string;
+  slug?: string;
+  description?: string;
+}): Promise<CategoryItem> {
+  return await apiFetch<CategoryItem>("/seller/categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
  * 10. Đăng bán sản phẩm mới SPU-SKU (KHỚP BE: POST /api/v1/seller/products)
  */
 export async function createSellerProduct(

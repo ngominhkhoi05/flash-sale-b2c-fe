@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCartCount } from "@/features/cart";
 import { useLogoutMutation } from "@/features/auth";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
+import { HeaderNotificationBell } from "@/components/storefront/notifications/HeaderNotificationBell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -371,15 +372,8 @@ export function StorefrontHeader({
 
             {/* Right icons + user */}
             <div className="flex items-center gap-3 lg:gap-4 shrink-0">
-              {/* Notifications */}
-              <Link
-                href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.NOTIFICATIONS)}
-                className="relative p-2 text-on-surface-variant hover:text-primary transition-colors rounded-full hover:bg-surface-container-low flex items-center justify-center"
-                aria-label="Thông báo"
-              >
-                <MaterialSymbol name="notifications" size="2xl" />
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-tertiary rounded-full ring-2 ring-surface-container-lowest" />
-              </Link>
+              {/* Notifications (hover popup + click to /account/notifications) */}
+              <HeaderNotificationBell />
 
               {/* Cart */}
               <Link

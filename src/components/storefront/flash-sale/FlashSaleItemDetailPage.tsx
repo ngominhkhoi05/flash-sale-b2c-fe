@@ -92,7 +92,7 @@ export function FlashSaleItemDetailPage({ item }: FlashSaleItemDetailPageProps) 
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       toast.info("Vui lòng đăng nhập để mua sản phẩm Flash Sale");
-      router.push(`/auth/login?redirect=/flash-sale/${item.id}`);
+      router.push(`/login?redirect=/flash-sale/${item.id}`);
       return;
     }
 
@@ -111,8 +111,8 @@ export function FlashSaleItemDetailPage({ item }: FlashSaleItemDetailPageProps) 
         idempotencyKey
       );
 
-      toast.success(res.message || "Đặt giữ chỗ Flash Sale thành công! Đang chuyển đến thanh toán...");
-      router.push(`/checkout/qr?orderCode=${encodeURIComponent(res.orderCode)}`);
+      toast.success(res.message || "Đặt giữ chỗ Flash Sale thành công! Vui lòng xác nhận đơn hàng.");
+      router.push(`/checkout/confirm?orderCode=${encodeURIComponent(res.orderCode)}`);
     } catch (err: any) {
       if (isFlashSaleReserveError(err)) {
         toast.error(FLASH_SALE_ERROR_MESSAGES[err.code] || err.message);
@@ -576,7 +576,7 @@ export function FlashSaleItemDetailPage({ item }: FlashSaleItemDetailPageProps) 
               </div>
 
               <Link
-                href={`/search?storeId=${item.storeId}`}
+                href={`/stores/${item.storeId}`}
                 className="inline-flex items-center gap-1 rounded-xl border border-outline-variant px-3 py-1.5 text-xs font-semibold text-on-surface hover:border-primary hover:text-primary transition-colors"
               >
                 <StoreIcon className="h-3.5 w-3.5" />

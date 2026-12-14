@@ -55,6 +55,8 @@ export type Role = (typeof ROLES)[keyof typeof ROLES];
 // =========================================================
 export const ORDER_STATUS = {
   PENDING_PAYMENT: "PENDING_PAYMENT",
+  PENDING: "PENDING",
+  PROCESSING: "PROCESSING",
   PAID: "PAID",
   CONFIRMED: "CONFIRMED",
   SHIPPING: "SHIPPING",
@@ -63,11 +65,14 @@ export const ORDER_STATUS = {
   CANCELLED: "CANCELLED",
   CANCELLED_TIMEOUT: "CANCELLED_TIMEOUT",
   CANCELLED_USER: "CANCELLED_USER",
+  PAYMENT_FAILED: "PAYMENT_FAILED",
 } as const;
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "Chờ thanh toán",
+  PENDING: "Chờ shop xác nhận",
+  PROCESSING: "Shop đã xác nhận • Đang chuẩn bị",
   PAID: "Đã thanh toán",
   CONFIRMED: "Đã xác nhận",
   SHIPPING: "Đang giao",
@@ -76,10 +81,13 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   CANCELLED: "Đã huỷ",
   CANCELLED_TIMEOUT: "Đã huỷ – quá hạn thanh toán",
   CANCELLED_USER: "Đã huỷ",
+  PAYMENT_FAILED: "Thanh toán thất bại",
 };
 
 export const ORDER_STATUS_BADGE: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "warning",
+  PENDING: "warning",
+  PROCESSING: "info",
   PAID: "info",
   CONFIRMED: "info",
   SHIPPING: "info",
@@ -88,6 +96,7 @@ export const ORDER_STATUS_BADGE: Record<OrderStatus, string> = {
   CANCELLED: "neutral",
   CANCELLED_TIMEOUT: "neutral",
   CANCELLED_USER: "neutral",
+  PAYMENT_FAILED: "danger",
 };
 
 // =========================================================

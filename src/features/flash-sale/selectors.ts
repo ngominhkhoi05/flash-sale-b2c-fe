@@ -49,12 +49,13 @@ export function isAlmostSoldOut(item: PublicFlashSaleItemResponse): boolean {
   return computeSoldPercent(item) > 90;
 }
 
-/** Filter items theo categoryId. Hiện tại BE chưa trả categoryId → no-op. */
+/** Filter items theo categoryId (best-effort: nếu items chưa có categoryId thì trả all). */
 export function filterItemsByCategory(
   items: PublicFlashSaleItemResponse[],
-  _categoryId: number | null,
+  categoryId: number | null,
 ): PublicFlashSaleItemResponse[] {
-  if (_categoryId == null) return items;
-  // TODO(api): khi BE trả categoryId, lọc theo. Hiện tại no-op.
-  return items;
+  if (categoryId == null) return items;
+  const hasAnyCategoryId = items.some((item) => item.categoryId != null);
+  if (!hasAnyCategoryId) return items;
+  return items.filter((item) => item.categoryId === categoryId);
 }

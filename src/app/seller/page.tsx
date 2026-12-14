@@ -730,7 +730,23 @@ export default function SellerDashboardPage() {
   };
 
   return (
-    <div className="flex flex-col w-full space-y-6">
+    <div className="flex flex-col w-full space-y-5">
+      {/* Shopee-style Top Info Alert Banner */}
+      <div className="rounded-xl bg-amber-50 border border-amber-200/80 px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+        <div className="flex items-center gap-2 text-amber-900">
+          <MaterialSymbol name="info" size="[18px]" className="text-amber-600 shrink-0" />
+          <span>
+            Hãy cập nhật đầy đủ hồ sơ gian hàng và đăng ký khung giờ Flash Sale để tăng lượt hiển thị sản phẩm.
+          </span>
+        </div>
+        <Link
+          href="/seller/profile"
+          className="text-emerald-700 hover:text-emerald-800 font-semibold whitespace-nowrap shrink-0"
+        >
+          Kiểm tra ngay
+        </Link>
+      </div>
+
       {/* Top Greeting & Period Filter & Export Action */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col">
@@ -1035,219 +1051,201 @@ export default function SellerDashboardPage() {
         </div>
       )}
 
-      {/* Row 1: 4 Primary KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Card 1: Doanh thu */}
-        <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group border border-outline-variant/30">
-          <div className="absolute -right-4 -top-4 w-24 h-24 bg-emerald-100/40 rounded-full blur-xl group-hover:scale-125 transition-transform pointer-events-none" />
-          <div className="flex items-center justify-between">
-            <span className="font-label-md text-body-sm text-secondary font-medium">
-              Doanh thu ({periodDisplayLabel})
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-surface-container-low text-emerald-600 flex items-center justify-center">
-              <MaterialSymbol name="payments" size="[18px]" />
+      {/* ── Shopee Seller Center 2-Column Main Grid ─────────────────────── */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* Left Main Column (8/12) */}
+        <div className="xl:col-span-8 space-y-5 min-w-0">
+          {/* 1. Danh sách cần làm (Shopee 4-column centered numeric counters) */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="font-headline-md text-headline-md text-on-surface font-bold">
+                  Danh sách cần làm
+                </h2>
+                <p className="font-body-sm text-label-sm text-secondary mt-0.5">
+                  Những việc bạn sẽ phải làm để vận hành gian hàng hiệu quả
+                </p>
+              </div>
+              <Link
+                href="/seller/orders"
+                className="font-label-md text-label-sm text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5 transition-colors font-semibold"
+              >
+                <span>Xem tất cả</span>
+                <MaterialSymbol name="chevron_right" size="[16px]" />
+              </Link>
             </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display-sm text-display-sm text-on-surface font-bold tracking-tight">
-              {isLoading && recentOrders.length === 0 ? "..." : formatVND(displayRevenue)}
-            </span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-label-md text-label-sm font-semibold border border-emerald-200">
-              <MaterialSymbol name="verified" size="[14px]" />
-              <span>Dữ liệu thực</span>
-            </span>
-            <span className="font-body-sm text-label-sm text-secondary">
-              tổng hợp từ hệ thống
-            </span>
-          </div>
-        </div>
 
-        {/* Card 2: Đơn hàng */}
-        <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group border border-outline-variant/30">
-          <div className="absolute -right-4 -top-4 w-24 h-24 bg-emerald-100/40 rounded-full blur-xl group-hover:scale-125 transition-transform pointer-events-none" />
-          <div className="flex items-center justify-between">
-            <span className="font-label-md text-body-sm text-secondary font-medium">
-              Đơn hàng
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-surface-container-low text-emerald-600 flex items-center justify-center">
-              <MaterialSymbol name="local_mall" size="[18px]" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display-sm text-display-sm text-on-surface font-bold tracking-tight">
-              {isLoading && recentOrders.length === 0 ? "..." : displayOrders}
-            </span>
-            <span className="font-body-md text-body-sm text-secondary">đơn</span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-label-md text-label-sm font-semibold border border-emerald-200">
-              <MaterialSymbol name="shopping_bag" size="[14px]" />
-              <span>{displayOrders} đơn</span>
-            </span>
-            <span className="font-body-sm text-label-sm text-secondary">
-              trong kỳ thống kê
-            </span>
-          </div>
-        </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant/20">
+              <Link
+                href="/seller/orders?status=PENDING"
+                className="flex flex-col items-center justify-center py-3 px-2 hover:bg-surface-container-low/60 rounded-lg transition-colors group"
+              >
+                <span className="font-display-sm text-2xl font-bold text-emerald-700 group-hover:scale-105 transition-transform">
+                  {summary?.pendingOrders ?? recentOrders.filter((o) => o.status === "PENDING").length}
+                </span>
+                <span className="font-body-sm text-xs text-secondary group-hover:text-on-surface mt-1 text-center">
+                  Chờ xác nhận
+                </span>
+              </Link>
 
-        {/* Card 3: Tỉ lệ chuyển đổi & Đánh giá */}
-        <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group border border-outline-variant/30">
-          <div className="absolute -right-4 -top-4 w-24 h-24 bg-surface-container-high/40 rounded-full blur-xl group-hover:scale-125 transition-transform pointer-events-none" />
-          <div className="flex items-center justify-between">
-            <span className="font-label-md text-body-sm text-secondary font-medium">
-              Đánh giá gian hàng
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-surface-container-low text-amber-500 flex items-center justify-center">
-              <MaterialSymbol name="star" size="[18px]" fill />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display-sm text-display-sm text-on-surface font-bold tracking-tight">
-              {summary?.ratingAvg !== undefined && summary.ratingAvg !== null ? `${summary.ratingAvg} / 5.0` : "Chưa có"}
-            </span>
-            <span className="font-body-sm text-label-sm text-secondary">
-              ({summary?.ratingCount ?? 0} đánh giá)
-            </span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-surface-container-low text-secondary font-label-md text-label-sm border border-outline-variant/20">
-              <MaterialSymbol name="star_half" size="[14px]" />
-              <span>{summary?.ratingAvg ? "Tín nhiệm cao" : "Mới tham gia"}</span>
-            </span>
-            <span className="font-body-sm text-label-sm text-secondary">
-              phản hồi từ người mua
-            </span>
-          </div>
-        </div>
+              <Link
+                href="/seller/orders?status=PROCESSING"
+                className="flex flex-col items-center justify-center py-3 px-2 hover:bg-surface-container-low/60 rounded-lg transition-colors group"
+              >
+                <span className="font-display-sm text-2xl font-bold text-emerald-700 group-hover:scale-105 transition-transform">
+                  {recentOrders.filter((o) => o.status === "PROCESSING").length}
+                </span>
+                <span className="font-body-sm text-xs text-secondary group-hover:text-on-surface mt-1 text-center">
+                  Chờ lấy hàng
+                </span>
+              </Link>
 
-        {/* Card 4: Số dư ví khả dụng */}
-        <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group border border-outline-variant/30">
-          <div className="absolute -right-4 -top-4 w-24 h-24 bg-emerald-100/40 rounded-full blur-xl group-hover:scale-125 transition-transform pointer-events-none" />
-          <div className="flex items-center justify-between">
-            <span className="font-label-md text-body-sm text-secondary font-medium">
-              Số dư ví khả dụng
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-surface-container-low text-emerald-600 flex items-center justify-center">
-              <MaterialSymbol name="account_balance_wallet" size="[18px]" />
+              <Link
+                href="/seller/orders?status=CANCELLED"
+                className="flex flex-col items-center justify-center py-3 px-2 hover:bg-surface-container-low/60 rounded-lg transition-colors group"
+              >
+                <span className="font-display-sm text-2xl font-bold text-emerald-700 group-hover:scale-105 transition-transform">
+                  {recentOrders.filter((o) => o.status === "CANCELLED").length}
+                </span>
+                <span className="font-body-sm text-xs text-secondary group-hover:text-on-surface mt-1 text-center">
+                  Đơn Trả/Huỷ
+                </span>
+              </Link>
+
+              <Link
+                href="/seller/products?stock=low-stock"
+                className="flex flex-col items-center justify-center py-3 px-2 hover:bg-surface-container-low/60 rounded-lg transition-colors group"
+              >
+                <span className="font-display-sm text-2xl font-bold text-amber-600 group-hover:scale-105 transition-transform">
+                  {summary?.lowStockProducts ?? 0}
+                </span>
+                <span className="font-body-sm text-xs text-secondary group-hover:text-on-surface mt-1 text-center">
+                  Tồn kho cảnh báo
+                </span>
+              </Link>
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-display-sm text-display-sm text-on-surface font-bold tracking-tight">
-              {wallet?.balance !== undefined ? formatVND(wallet.balance) : "0 ₫"}
-            </span>
+
+          {/* 2. Phân Tích Bán Hàng (Shopee compact 4-metric KPI strip) */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <h2 className="font-headline-md text-headline-md text-on-surface font-bold">
+                  Phân Tích Bán Hàng
+                </h2>
+                <span className="text-xs text-secondary">
+                  ({periodDisplayLabel} • Dữ liệu thực từ hệ thống)
+                </span>
+              </div>
+              <Link
+                href="/seller/wallet"
+                className="font-label-md text-label-sm text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5 transition-colors font-semibold"
+              >
+                <span>Xem ví doanh thu</span>
+                <MaterialSymbol name="chevron_right" size="[16px]" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-3.5 rounded-lg bg-surface-container-low/50 border border-outline-variant/20">
+                <span className="text-xs text-secondary font-medium">Doanh số</span>
+                <p className="text-lg font-bold text-on-surface mt-1 truncate">
+                  {isLoading && recentOrders.length === 0 ? "..." : formatVND(displayRevenue)}
+                </p>
+                <span className="text-[11px] text-emerald-700 font-medium">Kỳ {periodDisplayLabel}</span>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-surface-container-low/50 border border-outline-variant/20">
+                <span className="text-xs text-secondary font-medium">Đơn hàng</span>
+                <p className="text-lg font-bold text-on-surface mt-1">
+                  {isLoading && recentOrders.length === 0 ? "..." : displayOrders}
+                </p>
+                <span className="text-[11px] text-secondary">Tổng lượt đặt</span>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-surface-container-low/50 border border-outline-variant/20">
+                <span className="text-xs text-secondary font-medium">Đánh giá TB</span>
+                <p className="text-lg font-bold text-on-surface mt-1">
+                  {summary?.ratingAvg !== undefined && summary.ratingAvg !== null ? `${summary.ratingAvg} / 5.0` : "Chưa có"}
+                </p>
+                <span className="text-[11px] text-secondary">{summary?.ratingCount ?? 0} lượt đánh giá</span>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-surface-container-low/50 border border-outline-variant/20">
+                <span className="text-xs text-secondary font-medium">Số dư ví khả dụng</span>
+                <p className="text-lg font-bold text-emerald-700 mt-1 truncate">
+                  {wallet?.balance !== undefined ? formatVND(wallet.balance) : "0 ₫"}
+                </p>
+                <span className="text-[11px] text-secondary">Đã chốt T+3</span>
+              </div>
+            </div>
           </div>
-          <div className="mt-3 flex items-center justify-between">
-            <span className="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-low text-secondary font-label-md text-label-sm">
-              Đã chốt T+3
-            </span>
-            <Link
-              href="/seller/wallet"
-              className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-label-md text-label-sm transition-colors flex items-center gap-1 shadow-sm font-semibold"
-            >
-              <span>Rút tiền</span>
-              <MaterialSymbol name="arrow_forward" size="[14px]" />
-            </Link>
+
+          {/* 3. Kênh Marketing & Chiến dịch Flash Sale (Shopee promo cards) */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-headline-md text-headline-md text-on-surface font-bold">
+                Kênh Marketing & Chiến dịch
+              </h2>
+              <Link
+                href="/seller/flash-sale/register"
+                className="font-label-md text-label-sm text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5 transition-colors font-semibold"
+              >
+                <span>Xem thêm</span>
+                <MaterialSymbol name="chevron_right" size="[16px]" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl p-4 bg-gradient-to-br from-emerald-50 to-teal-50/70 border border-emerald-200/70 flex flex-col justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-white/80 px-2 py-0.5 rounded-full border border-emerald-200">
+                    <MaterialSymbol name="bolt" size="[14px]" fill />
+                    Flash Sale B2C
+                  </span>
+                  <h3 className="text-sm font-bold text-on-surface mt-2">
+                    Đăng ký Khung giờ Vàng Flash Sale
+                  </h3>
+                  <p className="text-xs text-secondary mt-1">
+                    Hiện có {activeFsCount} phiên đã duyệt. Tham gia Flash Sale giúp tăng mạnh lượt truy cập và đơn hàng.
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href="/seller/flash-sale/register"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    <span>Đăng ký ngay</span>
+                    <MaterialSymbol name="arrow_forward" size="[14px]" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="rounded-xl p-4 bg-surface-container-low/60 border border-outline-variant/30 flex flex-col justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                    <MaterialSymbol name="confirmation_number" size="[14px]" />
+                    Khuyến mãi Shop
+                  </span>
+                  <h3 className="text-sm font-bold text-on-surface mt-2">
+                    Thiết lập Voucher giảm giá của Shop
+                  </h3>
+                  <p className="text-xs text-secondary mt-1">
+                    Tạo mã giảm giá theo phần trăm hoặc số tiền cố định để giữ chân khách hàng quay lại.
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href="/seller/vouchers"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-surface-container-low text-emerald-700 border border-emerald-300 text-xs font-semibold transition-colors"
+                  >
+                    <span>Quản lý Voucher</span>
+                    <MaterialSymbol name="arrow_forward" size="[14px]" />
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-
-      {/* Row 2: Việc cần làm (To-Do Action Items Bar) */}
-      <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30">
-        <div className="flex items-center justify-between mb-3.5">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-600" />
-            <h2 className="font-headline-md text-headline-md text-on-surface font-semibold">
-              Việc cần làm
-            </h2>
-            <span className="font-body-sm text-label-sm text-secondary hidden sm:inline">
-              (Cần xử lý kịp cam kết SLA)
-            </span>
-          </div>
-          <Link
-            href="/seller/orders"
-            className="font-label-md text-label-sm text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5 transition-colors font-semibold"
-          >
-            <span>Xem tất cả đơn hàng</span>
-            <MaterialSymbol name="chevron_right" size="[14px]" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {/* To-Do 1: Chờ xác nhận */}
-          <Link
-            href="/seller/orders?status=PENDING"
-            className="bg-surface-container-low/60 hover:bg-surface-container-low p-3.5 rounded-lg transition-all group flex items-center justify-between border border-outline-variant/20"
-          >
-            <div className="flex flex-col">
-              <span className="font-body-sm text-body-sm text-secondary group-hover:text-on-surface transition-colors">
-                Chờ xác nhận
-              </span>
-              <span className="font-display-sm text-display-sm text-amber-600 font-bold mt-1">
-                {summary?.pendingOrders ?? recentOrders.filter((o) => o.status === "PENDING").length}
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform border border-amber-200">
-              <MaterialSymbol name="pending_actions" size="[20px]" />
-            </div>
-          </Link>
-
-          {/* To-Do 2: Chờ lấy hàng */}
-          <Link
-            href="/seller/orders?status=PROCESSING"
-            className="bg-surface-container-low/60 hover:bg-surface-container-low p-3.5 rounded-lg transition-all group flex items-center justify-between border border-outline-variant/20"
-          >
-            <div className="flex flex-col">
-              <span className="font-body-sm text-body-sm text-secondary group-hover:text-on-surface transition-colors">
-                Chờ lấy hàng
-              </span>
-              <span className="font-display-sm text-display-sm text-emerald-700 font-bold mt-1">
-                {recentOrders.filter((o) => o.status === "PROCESSING").length}
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform border border-emerald-200">
-              <MaterialSymbol name="local_shipping" size="[20px]" />
-            </div>
-          </Link>
-
-          {/* To-Do 3: Hết hàng / Tồn kho thấp */}
-          <Link
-            href="/seller/products?stock=low-stock"
-            className="bg-surface-container-low/60 hover:bg-surface-container-low p-3.5 rounded-lg transition-all group flex items-center justify-between border border-outline-variant/20"
-          >
-            <div className="flex flex-col">
-              <span className="font-body-sm text-body-sm text-secondary group-hover:text-on-surface transition-colors">
-                Tồn kho cảnh báo
-              </span>
-              <span className="font-display-sm text-display-sm text-tertiary font-bold mt-1">
-                {summary?.lowStockProducts ?? 0}
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-full bg-rose-50 text-tertiary flex items-center justify-center group-hover:scale-105 transition-transform border border-rose-200">
-              <MaterialSymbol name="warning" size="[20px]" />
-            </div>
-          </Link>
-
-          {/* To-Do 4: Flash Sale chờ duyệt */}
-          <Link
-            href="/seller/flash-sale/register"
-            className="bg-surface-container-low/60 hover:bg-surface-container-low p-3.5 rounded-lg transition-all group flex items-center justify-between border border-outline-variant/20"
-          >
-            <div className="flex flex-col">
-              <span className="font-body-sm text-body-sm text-secondary group-hover:text-on-surface transition-colors">
-                Flash Sale đăng ký
-              </span>
-              <span className="font-display-sm text-display-sm text-emerald-600 font-bold mt-1">
-                {flashSaleItems.filter((f) => f.status === "PENDING").length}
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform border border-emerald-200">
-              <MaterialSymbol name="bolt" size="[20px]" fill />
-            </div>
-          </Link>
-        </div>
-      </div>
 
       {/* Row 3: Biểu đồ doanh thu & Flash Sale Widget (Grid 2:1) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1644,6 +1642,145 @@ export default function SellerDashboardPage() {
               <span>Xem toàn bộ kho sản phẩm</span>
               <MaterialSymbol name="chevron_right" size="[14px]" />
             </Link>
+          </div>
+        </div>
+      </div>
+        </div>
+
+        {/* Right Sidebar Column (4/12): Hiệu quả bán hàng & Gợi ý Kinh Doanh */}
+        <div className="xl:col-span-4 space-y-5">
+          {/* Hiệu quả bán hàng (Shop Performance) */}
+          <Link
+            href="/seller/reviews"
+            className="block bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30 hover:border-emerald-300 transition-colors group"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-md text-headline-md text-on-surface font-bold">
+                Hiệu quả bán hàng
+              </h2>
+              <MaterialSymbol name="chevron_right" size="[18px]" className="text-secondary group-hover:text-emerald-700" />
+            </div>
+            <p className="text-lg font-bold text-emerald-700 mt-2">
+              {summary?.ratingAvg && summary.ratingAvg >= 4.5 ? "Xuất sắc" : summary?.ratingAvg ? "Tốt" : "Đang hoạt động"}
+            </p>
+            <p className="text-xs text-secondary mt-0.5">
+              {summary?.ratingAvg
+                ? `Điểm đánh giá ${summary.ratingAvg}/5.0 từ ${summary.ratingCount ?? 0} lượt mua.`
+                : "Hoàn thành đơn hàng đúng hạn để nâng cao chỉ số uy tín gian hàng!"}
+            </p>
+          </Link>
+
+          {/* Gợi ý Kinh Doanh (Shopee Business Insights Cards) */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-md text-headline-md text-on-surface font-bold">
+                Gợi ý Kinh Doanh
+              </h2>
+              <span className="text-xs text-secondary">3 Gợi ý</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-outline-variant/30 bg-surface-container-low/40 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <MaterialSymbol name="inventory_2" size="[18px]" className="text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-xs font-bold text-on-surface">
+                    Đăng tải càng nhiều sản phẩm càng tốt
+                  </h3>
+                  <p className="text-xs text-secondary mt-0.5 leading-relaxed">
+                    Đăng tải thêm sản phẩm để nhận được nhiều đơn hàng hơn và tăng khả năng hiển thị.
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Link
+                  href="/seller/products/new"
+                  className="px-3 py-1 rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors"
+                >
+                  Đăng tải
+                </Link>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-outline-variant/30 bg-surface-container-low/40 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <MaterialSymbol name="storefront" size="[18px]" className="text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-xs font-bold text-on-surface">
+                    Trang trí & hoàn thiện hồ sơ gian hàng
+                  </h3>
+                  <p className="text-xs text-secondary mt-0.5 leading-relaxed">
+                    Gian hàng chuyên nghiệp giúp tạo niềm tin cho người mua và tăng tỷ lệ chuyển đổi.
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Link
+                  href="/seller/profile"
+                  className="px-3 py-1 rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors"
+                >
+                  Cập nhật shop
+                </Link>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-outline-variant/30 bg-surface-container-low/40 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <MaterialSymbol name="local_offer" size="[18px]" className="text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-xs font-bold text-on-surface">
+                    Thiết lập chương trình khuyến mãi
+                  </h3>
+                  <p className="text-xs text-secondary mt-0.5 leading-relaxed">
+                    Sử dụng Voucher và Flash Sale để thu hút người mua mới và thúc đẩy doanh số.
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Link
+                  href="/seller/vouchers"
+                  className="px-3 py-1 rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors"
+                >
+                  Thiết lập
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Thao tác nhanh */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm border border-outline-variant/30">
+            <h2 className="font-headline-md text-headline-md text-on-surface font-bold mb-3">
+              Thao tác nhanh
+            </h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Link
+                href="/seller/orders"
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-low/70 hover:bg-surface-container-low text-xs font-semibold text-on-surface transition-colors"
+              >
+                <MaterialSymbol name="shopping_bag" size="[18px]" className="text-emerald-600" />
+                <span>Xử lý đơn</span>
+              </Link>
+              <Link
+                href="/seller/products/new"
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-low/70 hover:bg-surface-container-low text-xs font-semibold text-on-surface transition-colors"
+              >
+                <MaterialSymbol name="add_box" size="[18px]" className="text-emerald-600" />
+                <span>Thêm sản phẩm</span>
+              </Link>
+              <Link
+                href="/seller/wallet"
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-low/70 hover:bg-surface-container-low text-xs font-semibold text-on-surface transition-colors"
+              >
+                <MaterialSymbol name="account_balance_wallet" size="[18px]" className="text-emerald-600" />
+                <span>Ví doanh thu</span>
+              </Link>
+              <Link
+                href="/seller/staff"
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-low/70 hover:bg-surface-container-low text-xs font-semibold text-on-surface transition-colors"
+              >
+                <MaterialSymbol name="group" size="[18px]" className="text-emerald-600" />
+                <span>Nhân viên</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

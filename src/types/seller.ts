@@ -173,6 +173,7 @@ export interface CreateProductPayload {
   name: string;
   description: string;
   imageUrl?: string;
+  imageUrls?: string[];
   tierVariationConfigs: TierVariationConfig[];
   variants: CreateProductVariantDto[];
 }
@@ -182,6 +183,7 @@ export interface UpdateProductPayload {
   name: string;
   description: string;
   imageUrl?: string;
+  imageUrls?: string[];
   status: string;
   tierVariationConfigs: TierVariationConfig[];
   variants: CreateProductVariantDto[];

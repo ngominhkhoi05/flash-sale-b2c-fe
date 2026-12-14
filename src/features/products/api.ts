@@ -27,8 +27,11 @@ const ATTR_KEY_ALIASES: Record<string, string> = {
 };
 
 function normalizeVariantAttributes(
-  attrs: Record<string, string>,
+  attrs: Record<string, string> | null | undefined,
 ): Record<string, string> {
+  if (!attrs || typeof attrs !== "object") {
+    return {};
+  }
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(attrs)) {
     const normalizedKey = ATTR_KEY_ALIASES[key.toLowerCase()] ?? key;
@@ -40,7 +43,7 @@ function normalizeVariantAttributes(
 function normalizeProductVariants(product: ProductDetail): ProductDetail {
   return {
     ...product,
-    variants: product.variants.map((v) => ({
+    variants: (product.variants ?? []).map((v) => ({
       ...v,
       attributes: normalizeVariantAttributes(v.attributes),
     })),

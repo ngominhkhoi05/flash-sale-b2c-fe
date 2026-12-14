@@ -162,9 +162,12 @@ describe("StorefrontFooter – column 4 (Follow & Download App)", () => {
     expect(screen.getByText(/Google Play/)).toBeInTheDocument();
   });
 
-  it("renders ministry registration badge", () => {
+  it("renders academic project notice instead of ministry badge", () => {
     renderFooter("vi");
-    expect(screen.getByText(/Đã đăng ký Bộ Công Thương/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sản phẩm dành cho môn học và báo cáo đồ án môn Project & Kiểm thử phần mềm/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Đã đăng ký Bộ Công Thương/)).not.toBeInTheDocument();
   });
 });
 
@@ -201,38 +204,29 @@ describe("StorefrontFooter – i18n key completeness", () => {
 // ── Placeholder links: 3 link /support/<sub-route> + App Store/Google Play
 // phải dẫn về /maintenance?feature=<code>. Tất cả 5 link trong footer
 // KHÔNG được trỏ đến route chưa tồn tại.
-describe("StorefrontFooter – placeholder links (route to /maintenance)", () => {
-  it("'Hướng dẫn đặt hàng' dẫn về /maintenance?feature=help-shopping-guide", () => {
+describe("StorefrontFooter – customer care help links", () => {
+  it("'Hướng dẫn đặt hàng' dẫn về /help/shopping-guide", () => {
     renderFooter("vi");
     const link = screen.getByRole("link", {
       name: /Hướng dẫn đặt hàng & Thanh toán/i,
     });
-    expect(link).toHaveAttribute(
-      "href",
-      "/maintenance?feature=help-shopping-guide",
-    );
+    expect(link).toHaveAttribute("href", "/help/shopping-guide");
   });
 
-  it("'Chính sách vận chuyển' dẫn về /maintenance?feature=help-shipping-policy", () => {
+  it("'Chính sách vận chuyển' dẫn về /help/shipping-policy", () => {
     renderFooter("vi");
     const link = screen.getByRole("link", {
       name: /Chính sách vận chuyển & Giao nhận/i,
     });
-    expect(link).toHaveAttribute(
-      "href",
-      "/maintenance?feature=help-shipping-policy",
-    );
+    expect(link).toHaveAttribute("href", "/help/shipping-policy");
   });
 
-  it("'Chính sách bảo hành' dẫn về /maintenance?feature=help-return-policy", () => {
+  it("'Chính sách bảo hành' dẫn về /help/return-policy", () => {
     renderFooter("vi");
     const link = screen.getByRole("link", {
       name: /Chính sách bảo hành & Đổi trả/i,
     });
-    expect(link).toHaveAttribute(
-      "href",
-      "/maintenance?feature=help-return-policy",
-    );
+    expect(link).toHaveAttribute("href", "/help/return-policy");
   });
 
   it("App Store là <a> (không phải <span role='link'>) dẫn về app-store feature", () => {

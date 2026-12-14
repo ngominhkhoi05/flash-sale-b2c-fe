@@ -520,10 +520,10 @@ describe("StorefrontHeader – placeholder links (no href='#')", () => {
     expect(link).toHaveAttribute("href", "/maintenance?feature=download-app");
   });
 
-  it("link Thông báo dẫn về /maintenance?feature=notifications", () => {
+  it("link Thông báo dẫn về /account/notifications", () => {
     withProviders(<StorefrontHeader />);
     const link = screen.getByRole("link", { name: /Thông báo/i });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=notifications");
+    expect(link).toHaveAttribute("href", "/account/notifications");
   });
 
   it("link Trở thành người bán dẫn về /maintenance?feature=seller-register", () => {

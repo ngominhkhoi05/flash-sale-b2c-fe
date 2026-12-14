@@ -14,6 +14,8 @@ import {
   deleteProduct,
   getCategories,
   updateProductVariantStock,
+  getFlashSaleSlots,
+  registerFlashSaleItems,
 } from "@/lib/api/seller";
 import { getAccessToken } from "@/lib/api/client";
 import { createFlashSaleStompClient } from "@/lib/stomp";
@@ -25,6 +27,8 @@ import type {
   SellerProductSummaryResponse,
   SellerProductDetailResponse,
   CategoryItem,
+  FlashSaleSlotItem,
+  RegisterFlashSaleItemDto,
 } from "@/types/seller";
 
 type ProductTab = "ALL" | "ACTIVE" | "OUT_OF_STOCK" | "INACTIVE" | "BANNED";
@@ -85,6 +89,18 @@ function SellerProductsContent() {
   // Modal Xóa
   const [deleteModalProduct, setDeleteModalProduct] = useState<SellerProductSummaryResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Chọn nhiều sản phẩm & Thao tác hàng loạt
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+  const [showBulkFlashSaleModal, setShowBulkFlashSaleModal] = useState(false);
+  const [flashSaleSlots, setFlashSaleSlots] = useState<FlashSaleSlotItem[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedSlotId, setSelectedSlotId] = useState<number | "">("");
+  const [discountPercent, setDiscountPercent] = useState(20);
+  const [allocatedStockPerSku, setAllocatedStockPerSku] = useState(10);
+  const [userPurchaseLimit, setUserPurchaseLimit] = useState(2);
 
   // Tải danh sách sản phẩm (hỗ trợ cả tải ban đầu và nạp ngầm tự động)
   const loadProducts = useCallback(
@@ -542,16 +558,7 @@ function SellerProductsContent() {
   };
 
   // Xuất file Excel danh sách sản phẩm
-  const handleExportCSV = () => {
-    const listToExport =
-      filteredProducts.length > 0
-        ? filteredProducts
-        : Array.isArray(pageData?.content)
-        ? pageData.content
-        : Array.isArray(pageData?.items)
-        ? pageData.items
-        : [];
-
+  const exportProductsToExcel = (listToExport: SellerProductSummaryResponse[], filePrefix: string) => {
     if (listToExport.length === 0) {
       toast.error("Không có sản phẩm để xuất file Excel.");
       return;
@@ -573,10 +580,7 @@ function SellerProductsContent() {
       let createdDate = "-";
       if (p.createdAt) {
         try {
-          const d = new Date(p.createdAt);
-          createdDate = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1)
-            .toString()
-            .padStart(2, "0")}/${d.getFullYear()}`;
+          createdDate = new Date(p.createdAt).toLocaleDateString("vi-VN");
         } catch {
           createdDate = p.createdAt;
         }
@@ -584,10 +588,10 @@ function SellerProductsContent() {
 
       return {
         "STT": index + 1,
-        "Mã sản phẩm": `#SP-${p.id}`,
-        "Tên sản phẩm": p.name || "-",
-        "Danh mục": p.categoryName || "-",
-        "Giá bán (VNĐ)": priceFormatted,
+        "Mã SPU": `#${p.id}`,
+        "Tên sản phẩm": p.name,
+        "Ngành hàng": p.categoryName || "Chung",
+        "Giá niêm yết": priceFormatted,
         "Tồn kho": p.totalStock ?? 0,
         "Đã bán": p.totalSold ?? 0,
         "Trạng thái": statusLabel,
@@ -596,25 +600,192 @@ function SellerProductsContent() {
     });
 
     const worksheet = XLSX.utils.json_to_sheet(exportRows);
-
     worksheet["!cols"] = [
-      { wch: 6 },  // STT
-      { wch: 14 }, // Mã sản phẩm
-      { wch: 42 }, // Tên sản phẩm
-      { wch: 22 }, // Danh mục
-      { wch: 26 }, // Giá bán (VNĐ)
-      { wch: 12 }, // Tồn kho
-      { wch: 12 }, // Đã bán
-      { wch: 16 }, // Trạng thái
-      { wch: 16 }, // Ngày tạo
+      { wch: 6 },
+      { wch: 10 },
+      { wch: 38 },
+      { wch: 20 },
+      { wch: 24 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 14 },
+      { wch: 14 },
     ];
-
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Danh sách sản phẩm");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "SanPham");
+    XLSX.writeFile(workbook, `${filePrefix}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast.success(`Đã xuất ${listToExport.length} sản phẩm ra file Excel.`);
+  };
 
-    const dateStr = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `danh_sach_san_pham_${dateStr}.xlsx`);
-    toast.success("Đã xuất danh sách sản phẩm sang file Excel thành công");
+  const handleExportCSV = () => {
+    const listToExport =
+      filteredProducts.length > 0
+        ? filteredProducts
+        : Array.isArray(pageData?.content)
+        ? pageData.content
+        : Array.isArray(pageData?.items)
+        ? pageData.items
+        : [];
+    exportProductsToExcel(listToExport, "san-pham-vibemart");
+  };
+
+  // Chọn nhiều sản phẩm & Thao tác hàng loạt
+  const toggleSelectProduct = (id: number) => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (filteredProducts.length === 0) return;
+    const allSelected = filteredProducts.every((p) => selectedProductIds.has(p.id));
+    if (allSelected) {
+      setSelectedProductIds((prev) => {
+        const next = new Set(prev);
+        filteredProducts.forEach((p) => next.delete(p.id));
+        return next;
+      });
+    } else {
+      setSelectedProductIds((prev) => {
+        const next = new Set(prev);
+        filteredProducts.forEach((p) => next.add(p.id));
+        return next;
+      });
+    }
+  };
+
+  const handleBulkExportSelected = () => {
+    const selectedList = filteredProducts.filter((p) => selectedProductIds.has(p.id));
+    if (selectedList.length === 0) {
+      toast.info("Vui lòng chọn ít nhất 1 sản phẩm đang hiển thị.");
+      return;
+    }
+    exportProductsToExcel(selectedList, "san-pham-da-chon");
+  };
+
+  const handleBulkStatusChange = async (targetStatus: "ACTIVE" | "INACTIVE") => {
+    if (selectedProductIds.size === 0 || isBanned) return;
+    const ids = Array.from(selectedProductIds);
+    setIsBulkProcessing(true);
+    try {
+      const results = await Promise.allSettled(
+        ids.map((id) => updateProductStatus(id, targetStatus)),
+      );
+      const okCount = results.filter((r) => r.status === "fulfilled").length;
+      if (okCount > 0) {
+        toast.success(
+          targetStatus === "ACTIVE"
+            ? `Đã bật hiển thị ${okCount}/${ids.length} sản phẩm.`
+            : `Đã tạm ẩn ${okCount}/${ids.length} sản phẩm.`,
+        );
+        setSelectedProductIds(new Set());
+        handleReload();
+      } else {
+        toast.error("Không thể cập nhật trạng thái hàng loạt.");
+      }
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    if (selectedProductIds.size === 0) return;
+    const ids = Array.from(selectedProductIds);
+    setIsBulkProcessing(true);
+    try {
+      const results = await Promise.allSettled(ids.map((id) => deleteProduct(id)));
+      const okCount = results.filter((r) => r.status === "fulfilled").length;
+      setShowBulkDeleteModal(false);
+      if (okCount > 0) {
+        toast.success(`Đã xóa ${okCount}/${ids.length} sản phẩm.`);
+        setSelectedProductIds(new Set());
+        handleReload();
+      } else {
+        toast.error("Xóa hàng loạt thất bại.");
+      }
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const openBulkFlashSaleModal = async () => {
+    if (selectedProductIds.size === 0) return;
+    setShowBulkFlashSaleModal(true);
+    setLoadingSlots(true);
+    try {
+      const slots = await getFlashSaleSlots();
+      const available = slots.filter(
+        (s) => s.status === "REGISTRATION_OPEN" || s.status === "UPCOMING" || s.status === "ACTIVE",
+      );
+      const finalSlots = available.length > 0 ? available : slots;
+      setFlashSaleSlots(finalSlots);
+      if (finalSlots.length > 0) {
+        setSelectedSlotId(finalSlots[0].id);
+      }
+    } catch {
+      toast.error("Không thể tải danh sách khung giờ Flash Sale.");
+    } finally {
+      setLoadingSlots(false);
+    }
+  };
+
+  const handleBulkFlashSaleSubmit = async () => {
+    if (!selectedSlotId || selectedProductIds.size === 0) {
+      toast.error("Vui lòng chọn khung giờ Flash Sale.");
+      return;
+    }
+    const ids = Array.from(selectedProductIds);
+    setIsBulkProcessing(true);
+    try {
+      const details = await Promise.all(
+        ids.map(async (id) => {
+          if (detailsCache[id]) return detailsCache[id];
+          return await getSellerProductDetail(id);
+        }),
+      );
+
+      const dtoList: RegisterFlashSaleItemDto[] = [];
+      for (const detail of details) {
+        for (const variant of detail.variants ?? []) {
+          if (variant.status !== "ACTIVE" || (variant.stockQuantity ?? 0) <= 0) continue;
+          const orig = Number(variant.originalPrice) || 0;
+          if (orig <= 0) continue;
+          const salePrice = Math.max(
+            1000,
+            Math.round((orig * (100 - Math.min(90, Math.max(1, discountPercent)))) / 100),
+          );
+          const alloc = Math.max(1, Math.min(allocatedStockPerSku, variant.stockQuantity));
+          dtoList.push({
+            slotId: Number(selectedSlotId),
+            variantId: variant.id,
+            flashSalePrice: salePrice,
+            allocatedStock: alloc,
+            userPurchaseLimit: Math.max(1, userPurchaseLimit),
+          });
+        }
+      }
+
+      if (dtoList.length === 0) {
+        toast.error("Các sản phẩm đã chọn chưa có biến thể ACTIVE còn tồn kho để đăng ký.");
+        return;
+      }
+
+      await registerFlashSaleItems(dtoList);
+      toast.success(
+        `Đã đăng ký ${dtoList.length} biến thể (từ ${ids.length} sản phẩm) vào phiên Flash Sale!`,
+      );
+      setShowBulkFlashSaleModal(false);
+      setSelectedProductIds(new Set());
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Đăng ký Flash Sale hàng loạt thất bại.",
+      );
+    } finally {
+      setIsBulkProcessing(false);
+    }
   };
 
   // Lọc sản phẩm theo tìm kiếm và sort tồn kho phía client
@@ -923,6 +1094,76 @@ function SellerProductsContent() {
         </div>
       )}
 
+      {/* Bulk Action Bar */}
+      {selectedProductIds.size > 0 && (
+        <div className="mb-3 rounded-xl border border-emerald-300 bg-emerald-50/90 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">
+              {selectedProductIds.size}
+            </span>
+            <span className="text-sm font-semibold text-emerald-950">
+              Đã chọn {selectedProductIds.size} sản phẩm
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedProductIds(new Set())}
+              disabled={isBulkProcessing}
+              className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer disabled:opacity-50"
+            >
+              Bỏ chọn tất cả
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBulkProcessing || isBanned}
+              onClick={() => void openBulkFlashSaleModal()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <MaterialSymbol name="bolt" size="[16px]" />
+              <span>Đăng ký Flash Sale / Khuyến mãi</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBulkProcessing || isBanned}
+              onClick={() => void handleBulkStatusChange("ACTIVE")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <MaterialSymbol name="visibility" size="[16px]" />
+              <span>Mở bán</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBulkProcessing || isBanned}
+              onClick={() => void handleBulkStatusChange("INACTIVE")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 hover:bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <MaterialSymbol name="visibility_off" size="[16px]" />
+              <span>Tạm ẩn</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBulkProcessing}
+              onClick={handleBulkExportSelected}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 hover:bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <MaterialSymbol name="download" size="[16px]" />
+              <span>Xuất Excel</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBulkProcessing || isBanned}
+              onClick={() => setShowBulkDeleteModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-300 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <MaterialSymbol name="delete_outline" size="[16px]" />
+              <span>Xóa hàng loạt</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Products Table Container */}
       <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden relative">
         {isRefreshing && (
@@ -934,7 +1175,19 @@ function SellerProductsContent() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="h-11 bg-surface-container-low/70 font-label-sm text-label-sm text-secondary uppercase tracking-wider select-none border-b border-outline-variant/30">
-                <th className="px-space-md min-w-[340px]">Sản phẩm & SPU</th>
+                <th className="pl-4 pr-2 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Chọn tất cả sản phẩm trên trang"
+                    checked={
+                      filteredProducts.length > 0 &&
+                      filteredProducts.every((p) => selectedProductIds.has(p.id))
+                    }
+                    onChange={toggleSelectAllVisible}
+                    className="h-4 w-4 rounded border-outline accent-emerald-600 cursor-pointer"
+                  />
+                </th>
+                <th className="px-space-md min-w-[320px]">Sản phẩm & SPU</th>
                 <th className="px-space-md min-w-[130px]">Biến thể</th>
                 <th className="px-space-md min-w-[160px]">Giá niêm yết</th>
                 <th className="px-space-md min-w-[110px]">Tồn kho</th>
@@ -946,7 +1199,7 @@ function SellerProductsContent() {
             <tbody className="divide-y divide-surface-container">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-secondary">
+                  <td colSpan={8} className="py-12 text-center text-secondary">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
                       <span className="text-sm font-medium">Đang nạp danh sách sản phẩm...</span>
@@ -955,7 +1208,7 @@ function SellerProductsContent() {
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-secondary">
+                  <td colSpan={8} className="py-16 text-center text-secondary">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <MaterialSymbol name="inventory_2" size="[40px]" className="text-outline" />
                       <p className="font-headline-md text-body-lg font-semibold text-on-surface">
@@ -985,9 +1238,22 @@ function SellerProductsContent() {
                       {/* SPU Row */}
                       <tr
                         className={`h-16 transition-colors ${
-                          isExpanded ? "bg-emerald-50/20" : "hover:bg-surface-container-low/40"
+                          selectedProductIds.has(product.id)
+                            ? "bg-emerald-50/40"
+                            : isExpanded
+                            ? "bg-emerald-50/20"
+                            : "hover:bg-surface-container-low/40"
                         }`}
                       >
+                        <td className="pl-4 pr-2 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn ${product.name}`}
+                            checked={selectedProductIds.has(product.id)}
+                            onChange={() => toggleSelectProduct(product.id)}
+                            className="h-4 w-4 rounded border-outline accent-emerald-600 cursor-pointer"
+                          />
+                        </td>
                         {/* Sản phẩm & SPU */}
                         <td className="px-space-md py-2">
                           <div className="flex items-center gap-space-sm">
@@ -1148,7 +1414,7 @@ function SellerProductsContent() {
                       {/* Expanded Sub-table: SKU Matrix */}
                       {isExpanded && (
                         <tr>
-                          <td colSpan={7} className="p-0 border-b border-outline-variant/30">
+                          <td colSpan={8} className="p-0 border-b border-outline-variant/30">
                             <div className="bg-surface-container-low/40 p-space-md pl-12">
                               <div className="bg-surface-container-lowest rounded-xl shadow-sm p-space-md space-y-space-sm border border-outline-variant/30">
                                 <div className="flex items-center justify-between">
@@ -1388,6 +1654,169 @@ function SellerProductsContent() {
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 )}
                 <span>Xác nhận xóa</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 max-w-md w-full shadow-2xl border border-outline-variant/30 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center">
+                <MaterialSymbol name="delete_sweep" size="[24px]" />
+              </div>
+              <h3 className="font-headline-md text-headline-sm font-bold text-on-surface">
+                Xác nhận xóa {selectedProductIds.size} sản phẩm?
+              </h3>
+            </div>
+            <p className="font-body-md text-body-sm text-secondary">
+              Thao tác này sẽ xóa toàn bộ <strong>{selectedProductIds.size} sản phẩm</strong> bạn đã tích chọn khỏi gian hàng.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isBulkProcessing}
+                onClick={() => setShowBulkDeleteModal(false)}
+                className="px-4 py-2 rounded-lg border border-outline-variant/30 text-secondary hover:bg-surface-container-low text-sm font-medium cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={isBulkProcessing}
+                onClick={() => void handleBulkDeleteConfirm()}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isBulkProcessing && (
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                )}
+                <span>Xóa {selectedProductIds.size} sản phẩm</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Flash Sale Registration Modal */}
+      {showBulkFlashSaleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 max-w-lg w-full shadow-2xl border border-outline-variant/30 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-rose-600">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100">
+                  <MaterialSymbol name="bolt" size="[22px]" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-on-surface">
+                    Đăng ký Flash Sale / Khuyến mãi hàng loạt
+                  </h3>
+                  <p className="text-xs text-secondary">
+                    Áp dụng cho {selectedProductIds.size} sản phẩm đã chọn
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isBulkProcessing}
+                onClick={() => setShowBulkFlashSaleModal(false)}
+                className="p-1 rounded-lg text-secondary hover:bg-surface-container cursor-pointer"
+              >
+                <MaterialSymbol name="close" size="[20px]" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-sm">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-on-surface">
+                  Chọn khung giờ Flash Sale *
+                </label>
+                {loadingSlots ? (
+                  <p className="text-xs text-secondary">Đang tải danh sách khung giờ...</p>
+                ) : flashSaleSlots.length === 0 ? (
+                  <p className="text-xs text-rose-600">
+                    Hiện chưa có phiên Flash Sale nào đang mở đăng ký.
+                  </p>
+                ) : (
+                  <select
+                    value={selectedSlotId}
+                    onChange={(e) => setSelectedSlotId(Number(e.target.value))}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface px-3 py-2 text-sm text-on-surface focus:border-emerald-500 focus:outline-none"
+                  >
+                    {flashSaleSlots.map((slot) => (
+                      <option key={slot.id} value={slot.id}>
+                        {slot.title} ({slot.status})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-on-surface">
+                    Giảm giá (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(Number(e.target.value) || 10)}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface px-3 py-2 text-sm text-on-surface focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-on-surface">
+                    SL mở bán / SKU
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={allocatedStockPerSku}
+                    onChange={(e) => setAllocatedStockPerSku(Number(e.target.value) || 1)}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface px-3 py-2 text-sm text-on-surface focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-on-surface">
+                    Giới hạn / khách
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={userPurchaseLimit}
+                    onChange={(e) => setUserPurchaseLimit(Number(e.target.value) || 1)}
+                    className="w-full rounded-lg border border-outline-variant/60 bg-surface px-3 py-2 text-sm text-on-surface focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-secondary">
+                Hệ thống sẽ tự động lấy toàn bộ biến thể (SKU) đang bán còn tồn kho của các sản phẩm đã chọn, tính giá Flash Sale theo % giảm và gửi đăng ký.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isBulkProcessing}
+                onClick={() => setShowBulkFlashSaleModal(false)}
+                className="px-4 py-2 rounded-lg border border-outline-variant/40 text-xs font-semibold text-secondary hover:bg-surface-container cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isBulkProcessing || !selectedSlotId || flashSaleSlots.length === 0}
+                onClick={() => void handleBulkFlashSaleSubmit()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {isBulkProcessing && (
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                )}
+                <span>Xác nhận đăng ký Flash Sale</span>
               </button>
             </div>
           </div>

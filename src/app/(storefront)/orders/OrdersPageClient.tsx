@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -9,12 +10,13 @@ import { AccountSidebar } from '@/components/account/AccountSidebar';
 import { OrdersTabs, type OrdersTabKey } from '@/features/orders/components/OrdersTabs';
 import { OrderList, type OrderListCardData } from '@/features/orders/components/OrderList';
 import { ReviewProductDialog } from '@/features/orders/components/ReviewProductDialog';
-import { useOrders, useCancelOrder } from '@/features/orders/hooks';
+import { orderKeys, useOrders, useCancelOrder } from '@/features/orders/hooks';
 import { useAuth } from '@/hooks/useAuth';
+import { createFlashSaleStompClient } from '@/lib/stomp';
+import { getAccessToken } from '@/lib/api/client';
 import { MaterialSymbol } from '@/components/ui/material-symbol';
 import { ApiError } from '@/lib/api';
-import { ROUTES } from '@/lib/constants';
-import { ORDER_STATUS } from '@/lib/constants';
+import { ROUTES, ORDER_STATUS, ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/constants';
 import type { BackendOrderSummary, GetOrdersParams } from '@/features/orders/api';
 
 const TAB_TO_STATUS: Partial<Record<OrdersTabKey, string>> = {
@@ -45,10 +47,46 @@ function OrdersContent() {
   const t = useTranslations('orders');
   const tErrors = useTranslations('error');
   const router = useRouter();
+  const qc = useQueryClient();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<OrdersTabKey>('all');
   const [search, setSearch] = useState('');
   const [reviewingOrderId, setReviewingOrderId] = useState<number | null>(null);
+
+  // Realtime WebSocket subscription for Buyer order status updates (/user/queue/orders)
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) return;
+    let stomp: { disconnect: () => void } | null = null;
+    let unsub: (() => void) | null = null;
+    try {
+      const client = createFlashSaleStompClient(token);
+      stomp = client;
+      unsub = client.subscribe('/user/queue/orders', (msg) => {
+        try {
+          const payload = JSON.parse(msg.body) as {
+            orderCode?: string;
+            newStatus?: string;
+            status?: string;
+          };
+          const nextStatus = (payload.newStatus || payload.status || '') as OrderStatus;
+          const statusText = ORDER_STATUS_LABELS[nextStatus] || nextStatus;
+          if (payload.orderCode) {
+            toast.info(`Đơn hàng #${payload.orderCode}: ${statusText}`);
+          }
+        } catch {
+          // ignore parse error
+        }
+        void qc.invalidateQueries({ queryKey: orderKeys.all });
+      });
+    } catch {
+      // ignore ws init failure
+    }
+    return () => {
+      unsub?.();
+      stomp?.disconnect();
+    };
+  }, [qc]);
 
   const params: GetOrdersParams = useMemo(
     () => ({
@@ -75,27 +113,67 @@ function OrdersContent() {
   const cards: OrderListCardData[] = useMemo(() => {
     const items = data?.items ?? [];
     return items
-      .filter((o) => !search || o.orderCode.toLowerCase().includes(search.toLowerCase()))
-      .map((o: BackendOrderSummary) => ({
-        orderId: o.id,
-        orderCode: o.orderCode,
-        storeName: o.storeName,
-        status: o.status,
-        items: [
-          {
-            id: `${o.id}-summary`,
-            name: `${o.totalItems} sản phẩm`,
-            quantity: o.totalItems,
-            price: o.totalAmount,
-            thumbnail: o.thumbnail ?? undefined,
-          },
-        ],
-        totalAmount: o.totalAmount,
-        ...(o.expiresAt ? { expiresAt: o.expiresAt } : {}),
-        ...(o.status === ORDER_STATUS.SHIPPING ? { shippingCarrier: 'Đang vận chuyển' } : {}),
-        ...(o.status === ORDER_STATUS.COMPLETED && o.createdAt ? { deliveredAt: o.createdAt } : {}),
-      }));
-  }, [data, search]);
+      .filter((o) => {
+        if (activeTab === 'pendingPayment' && o.status !== ORDER_STATUS.PENDING_PAYMENT) return false;
+        if (
+          activeTab === 'confirmed' &&
+          o.status !== ORDER_STATUS.PENDING &&
+          o.status !== ORDER_STATUS.PROCESSING &&
+          o.status !== ORDER_STATUS.CONFIRMED
+        )
+          return false;
+        if (activeTab === 'shipping' && o.status !== ORDER_STATUS.SHIPPING) return false;
+        if (activeTab === 'completed' && o.status !== ORDER_STATUS.COMPLETED) return false;
+        if (
+          activeTab === 'cancelled' &&
+          o.status !== ORDER_STATUS.CANCELLED &&
+          o.status !== ORDER_STATUS.CANCELLED_TIMEOUT &&
+          o.status !== ORDER_STATUS.CANCELLED_USER
+        )
+          return false;
+        if (!search) return true;
+        const q = search.toLowerCase();
+        const matchCode = o.orderCode.toLowerCase().includes(q);
+        const matchStore = o.storeName.toLowerCase().includes(q);
+        const matchProduct = (o.items ?? []).some((it) =>
+          it.productName.toLowerCase().includes(q)
+        );
+        return matchCode || matchStore || matchProduct;
+      })
+      .map((o: BackendOrderSummary) => {
+        const mappedItems =
+          o.items && o.items.length > 0
+            ? o.items.map((it) => ({
+                id: String(it.id),
+                name: it.productName,
+                variant: it.variantName,
+                quantity: it.quantity,
+                price: it.priceAtPurchase,
+                thumbnail: it.imageUrl ?? undefined,
+              }))
+            : [
+                {
+                  id: `${o.id}-summary`,
+                  name: `${o.totalItems ?? 1} sản phẩm`,
+                  quantity: o.totalItems ?? 1,
+                  price: o.totalAmount,
+                  thumbnail: o.thumbnail ?? undefined,
+                },
+              ];
+
+        return {
+          orderId: o.id,
+          orderCode: o.orderCode,
+          storeName: o.storeName,
+          status: o.status,
+          items: mappedItems,
+          totalAmount: o.totalAmount,
+          ...(o.expiresAt ? { expiresAt: o.expiresAt } : {}),
+          ...(o.status === ORDER_STATUS.SHIPPING ? { shippingCarrier: 'Đang vận chuyển' } : {}),
+          ...(o.status === ORDER_STATUS.COMPLETED && o.createdAt ? { deliveredAt: o.createdAt } : {}),
+        };
+      });
+  }, [data, activeTab, search]);
 
   // Tab counts: only fetch once with no status filter, count by group
   const { data: allData } = useOrders({ page: 0, size: 50 });
@@ -104,7 +182,12 @@ function OrdersContent() {
     return {
       all: items.length,
       pendingPayment: items.filter((o) => o.status === ORDER_STATUS.PENDING_PAYMENT).length,
-      confirmed: items.filter((o) => o.status === ORDER_STATUS.CONFIRMED).length,
+      confirmed: items.filter(
+        (o) =>
+          o.status === ORDER_STATUS.PENDING ||
+          o.status === ORDER_STATUS.PROCESSING ||
+          o.status === ORDER_STATUS.CONFIRMED
+      ).length,
       shipping: items.filter((o) => o.status === ORDER_STATUS.SHIPPING).length,
       completed: items.filter((o) => o.status === ORDER_STATUS.COMPLETED).length,
       cancelled: items.filter(

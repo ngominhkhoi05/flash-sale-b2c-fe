@@ -25,6 +25,7 @@ export interface BackendOrderItem {
   priceAtPurchase: number;
   quantity: number;
   itemSubtotal: number;
+  imageUrl?: string | null;
 }
 
 /** Shipping address snapshot trong đơn */
@@ -73,10 +74,12 @@ export interface BackendOrderSummary {
   orderCode: string;
   status: string;
   paymentStatus: string;
+  paymentMethod?: string;
   totalAmount: number;
-  totalItems: number;
+  totalItems?: number;
   storeName: string;
-  thumbnail: string | null;
+  thumbnail?: string | null;
+  items?: BackendOrderItem[];
   createdAt: string;
   /** Thời điểm hết hạn (từ backend field `expiresAt`) */
   expiresAt: string | null;
@@ -186,24 +189,17 @@ export async function cancelOrderById(
   );
 }
 
-/**
- * GET nhiều order detail theo orderCode.
- *
- * BE hiện không có endpoint `GET /api/v1/orders?code=...`,
- * nên ta dùng flow:
- *   1. Lấy danh sách orders (page=0, size=20) — lọc client side
- *   2. Với mỗi orderCode match → gọi `getOrderById(id)`
- *   3. Aggregate thành OrderSuccessView qua `adaptOrdersToSuccessView`
- *
- * Lưu ý:
- *  - orderCode có thể là CSV ("FS-001,TZ-002") khi user đặt nhiều shop.
- *  - Nếu không tìm thấy order nào → trả về view rỗng (không throw).
- *
- * TODO(api): Khi BE có `GET /api/v1/orders/by-codes?codes=...` thì
- * thay bằng 1 call duy nhất.
- */
-import { adaptOrdersToSuccessView, type OrderSuccessView } from "./types";
+import {
+  adaptOrdersToSuccessView,
+  type OrderExpiredView,
+  type OrderFailedView,
+  type OrderSuccessView,
+} from "./types";
 
+/**
+ * GET nhiều order detail theo orderCode (CSV) qua 1 request duy nhất:
+ * `GET /api/v1/orders/by-codes?codes=FS-001,TZ-002`.
+ */
 export async function getOrdersByCode(
   orderCode: string
 ): Promise<OrderSuccessView> {
@@ -215,19 +211,44 @@ export async function getOrdersByCode(
     return adaptOrdersToSuccessView([]);
   }
 
-  // 1. Lấy danh sách orders (page=0, size lớn để chắc chắn tìm thấy).
-  const list = await apiFetch<BackendOrderPageResponse>("/api/v1/orders", {
-    method: "GET",
-    query: { page: 0, size: 50 },
-  });
-
-  // 2. Lọc ra các order có orderCode khớp.
-  const matched = list.items.filter((o) => codes.includes(o.orderCode));
-
-  // 3. Fetch detail từng order (parallel).
-  const details = await Promise.all(
-    matched.map((o) => getOrderById(o.id))
+  const details = await apiFetch<BackendOrderDetail[]>(
+    "/api/v1/orders/by-codes",
+    {
+      method: "GET",
+      query: { codes: codes.join(",") },
+    }
   );
 
   return adaptOrdersToSuccessView(details);
+}
+
+/** GET /api/v1/orders/{orderCode}/failed-detail */
+export async function getOrderFailedDetailByCode(
+  orderCode: string
+): Promise<OrderFailedView> {
+  return apiFetch<OrderFailedView>(
+    `/api/v1/orders/${encodeURIComponent(orderCode)}/failed-detail`,
+    { method: "GET" }
+  );
+}
+
+/** GET /api/v1/orders/{orderCode}/expired-detail */
+export async function getOrderExpiredDetailByCode(
+  orderCode: string
+): Promise<OrderExpiredView> {
+  return apiFetch<OrderExpiredView>(
+    `/api/v1/orders/${encodeURIComponent(orderCode)}/expired-detail`,
+    { method: "GET" }
+  );
+}
+
+/** PATCH /api/v1/orders/{orderId}/payment-method */
+export async function updateOrderPaymentMethod(
+  orderId: number,
+  paymentMethod: "COD" | "ZALOPAY" | "CREDIT_CARD"
+): Promise<void> {
+  await apiFetch<unknown>(`/api/v1/orders/${orderId}/payment-method`, {
+    method: "PATCH",
+    json: { paymentMethod },
+  });
 }

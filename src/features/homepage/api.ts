@@ -82,21 +82,7 @@ export interface CategoryResponse {
 }
 
 export async function fetchCategories(): Promise<CategoryResponse[]> {
-  try {
-    return await apiFetch<CategoryResponse[]>("/api/v1/categories");
-  } catch (err) {
-    console.warn("[fetchCategories] Backend API call failed, falling back to mock categories:", err);
-    return [
-      { id: 1, name: "Thời Trang Nam", slug: "thoi-trang-nam", commissionRate: 5, description: "Quần áo, phụ kiện nam cao cấp, phong cách trẻ trung và lịch lãm." },
-      { id: 2, name: "Thời Trang Nữ", slug: "thoi-trang-nu", commissionRate: 5, description: "Váy đầm, thời trang nữ thanh lịch và hiện đại, xu hướng mới nhất." },
-      { id: 3, name: "Điện Thoại & Phụ Kiện", slug: "dien-thoai", commissionRate: 3, description: "Smartphone, cáp sạc, ốp lưng, phụ kiện công nghệ chính hãng." },
-      { id: 4, name: "Laptop & Máy Tính", slug: "laptop", commissionRate: 3, description: "Máy tính xách tay, PC Gaming, văn phòng cấu hình cao." },
-      { id: 5, name: "Tai Nghe & Âm Thanh", slug: "tai-nghe", commissionRate: 4, description: "Tai nghe bluetooth không dây, loa di động, dàn âm thanh cao cấp." },
-      { id: 6, name: "Nội Thất & Đời Sống", slug: "noi-that", commissionRate: 6, description: "Nội thất gia đình, đồ trang trí nhà cửa, tiện ích đời sống tiện nghi." },
-      { id: 7, name: "Sắc Đẹp & Chăm Sóc", slug: "lam-dep", commissionRate: 5, description: "Mỹ phẩm, skincare, đồ chăm sóc sắc đẹp và sức khỏe chính hãng." },
-      { id: 8, name: "Mẹ & Bé", slug: "me-va-be", commissionRate: 4, description: "Sữa bỉm, đồ chơi, quần áo an toàn cho mẹ và bé." },
-    ];
-  }
+  return apiFetch<CategoryResponse[]>("/api/v1/categories");
 }
 
 export async function fetchCategoryBySlug(slug: string): Promise<CategoryResponse | null> {
@@ -166,75 +152,6 @@ export interface VoucherResponse {
   createdAt: string;
 }
 
-function getFallbackHomeVouchers(): VoucherResponse[] {
-  return [
-    {
-      id: 1,
-      code: "VIBEMART50",
-      storeId: null,
-      discountType: "PERCENTAGE",
-      discountValue: 15,
-      minOrderAmount: 250000,
-      maxDiscountAmount: 50000,
-      totalQuantity: 2000,
-      usedQuantity: 340,
-      userUsageLimit: 1,
-      startTime: "2026-10-01T00:00:00Z",
-      endTime: "2026-10-25T23:59:59Z",
-      status: "ACTIVE",
-      createdAt: "2026-10-01T00:00:00Z",
-    },
-    {
-      id: 2,
-      code: "FREESHIPMAX",
-      storeId: null,
-      discountType: "FIXED_AMOUNT",
-      discountValue: 25000,
-      minOrderAmount: 99000,
-      maxDiscountAmount: 25000,
-      totalQuantity: 5000,
-      usedQuantity: 1200,
-      userUsageLimit: 2,
-      startTime: "2026-10-01T00:00:00Z",
-      endTime: "2026-10-31T23:59:59Z",
-      status: "ACTIVE",
-      createdAt: "2026-10-01T00:00:00Z",
-    },
-    {
-      id: 3,
-      code: "CHAOBANMOI",
-      storeId: null,
-      discountType: "FIXED_AMOUNT",
-      discountValue: 30000,
-      minOrderAmount: 0,
-      maxDiscountAmount: 30000,
-      totalQuantity: 1000,
-      usedQuantity: 410,
-      userUsageLimit: 1,
-      startTime: "2026-09-01T00:00:00Z",
-      endTime: "2026-12-31T23:59:59Z",
-      status: "ACTIVE",
-      createdAt: "2026-09-01T00:00:00Z",
-    },
-    {
-      id: 4,
-      code: "MALLSUPER10",
-      storeId: null,
-      discountType: "PERCENTAGE",
-      discountValue: 10,
-      minOrderAmount: 500000,
-      maxDiscountAmount: 100000,
-      totalQuantity: 3000,
-      usedQuantity: 890,
-      userUsageLimit: 1,
-      startTime: "2026-10-05T00:00:00Z",
-      endTime: "2026-10-28T23:59:59Z",
-      status: "ACTIVE",
-      createdAt: "2026-10-05T00:00:00Z",
-    },
-  ];
-}
-
 export async function fetchPlatformVouchers(): Promise<VoucherResponse[]> {
   try {
     const raw = await apiFetch<unknown>("/api/v1/vouchers/platform");
@@ -243,10 +160,12 @@ export async function fetchPlatformVouchers(): Promise<VoucherResponse[]> {
       : (raw as { data?: unknown[]; items?: unknown[] })?.data ||
         (raw as { data?: unknown[]; items?: unknown[] })?.items ||
         [];
-    if (list.length > 0) return list as VoucherResponse[];
-    return getFallbackHomeVouchers();
-  } catch {
-    return getFallbackHomeVouchers();
+    return list as VoucherResponse[];
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
+      return [];
+    }
+    throw err;
   }
 }
 

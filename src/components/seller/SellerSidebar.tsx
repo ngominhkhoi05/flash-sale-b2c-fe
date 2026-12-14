@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/components/ui/material-symbol";
 
@@ -16,41 +16,65 @@ interface SellerNavItem {
 }
 
 interface SellerNavGroup {
+  key: string;
   title?: string;
+  icon?: MaterialSymbolName;
   items: SellerNavItem[];
 }
 
 const SELLER_NAV_GROUPS: SellerNavGroup[] = [
   {
+    key: "overview",
     items: [
-      { key: "overview", label: "Tổng quan", href: "/seller", icon: "grid_view" },
+      { key: "overview", label: "Trang chủ Kênh Người Bán", href: "/seller", icon: "grid_view" },
     ],
   },
   {
-    title: "BÁN HÀNG",
+    key: "orders",
+    title: "Quản Lý Đơn Hàng",
+    icon: "shopping_bag",
     items: [
-      { key: "products", label: "Sản phẩm", href: "/seller/products", icon: "inventory_2" },
-      { key: "orders", label: "Đơn hàng", href: "/seller/orders", icon: "shopping_bag" },
-      { key: "reviews", label: "Đánh giá", href: "/seller/reviews", icon: "star" },
+      { key: "orders", label: "Tất cả", href: "/seller/orders", icon: "list_alt" },
+      { key: "orders-pending", label: "Chờ xác nhận", href: "/seller/orders?status=PENDING", icon: "pending_actions" },
+      { key: "orders-processing", label: "Chờ lấy hàng / Đang giao", href: "/seller/orders?status=PROCESSING", icon: "local_shipping" },
+      { key: "orders-cancelled", label: "Đơn trả / Hoàn tiền / Huỷ", href: "/seller/orders?status=CANCELLED", icon: "assignment_return" },
     ],
   },
   {
-    title: "MARKETING",
+    key: "products",
+    title: "Quản Lý Sản Phẩm",
+    icon: "inventory_2",
     items: [
-      { key: "flash-sale", label: "Flash Sale", href: "/seller/flash-sale/register", icon: "bolt" },
-      { key: "vouchers", label: "Voucher của shop", href: "/seller/vouchers", icon: "confirmation_number" },
+      { key: "products", label: "Tất cả sản phẩm", href: "/seller/products", icon: "inventory" },
+      { key: "products-new", label: "Thêm sản phẩm", href: "/seller/products/new", icon: "add_box" },
+      { key: "reviews", label: "Đánh giá sản phẩm", href: "/seller/reviews", icon: "star" },
     ],
   },
   {
-    title: "TÀI CHÍNH",
+    key: "marketing",
+    title: "Kênh Marketing",
+    icon: "campaign",
     items: [
-      { key: "wallet", label: "Ví doanh thu", href: "/seller/wallet", icon: "account_balance_wallet" },
+      { key: "flash-sale", label: "Đăng ký Flash Sale", href: "/seller/flash-sale/register", icon: "bolt" },
+      { key: "flash-sale-history", label: "Lịch sử Flash Sale", href: "/seller/flash-sale", icon: "history" },
+      { key: "vouchers", label: "Voucher của Shop", href: "/seller/vouchers", icon: "confirmation_number" },
     ],
   },
   {
-    title: "CÀI ĐẶT",
+    key: "finance",
+    title: "Tài Chính",
+    icon: "account_balance_wallet",
     items: [
-      { key: "profile", label: "Hồ sơ gian hàng", href: "/seller/profile", icon: "storefront" },
+      { key: "wallet", label: "Ví doanh thu & Rút tiền", href: "/seller/wallet", icon: "payments" },
+    ],
+  },
+  {
+    key: "shop",
+    title: "Quản Lý Shop",
+    icon: "storefront",
+    items: [
+      { key: "profile", label: "Hồ sơ gian hàng", href: "/seller/profile", icon: "store" },
+      { key: "staff", label: "Nhân viên gian hàng", href: "/seller/staff", icon: "group" },
     ],
   },
 ];
@@ -85,8 +109,15 @@ export function SellerSidebar({
   storeStatus: propStoreStatus,
 }: SellerSidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { store, storeName: realStoreName, storeCode: realStoreCode, storeStatusText, initials, storeLogoUrl, isBanned } = useMyStore();
   const { unreadCount, markAllAsSeen } = useSellerOrderNotifications();
+
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const finalStoreName = propStoreName || realStoreName || "Gian hàng";
   const finalStoreCode = propStoreCode || realStoreCode || (store?.id ? `#VM-${store.id}` : "#VM-CHUA-CO");
@@ -102,13 +133,17 @@ export function SellerSidebar({
 
   const activeHref = React.useMemo(() => {
     if (!pathname) return "/seller";
+    const statusParam = searchParams?.get("status");
+    const fullPath = statusParam ? `${pathname}?status=${statusParam}` : pathname;
     const allHrefs = SELLER_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href).filter(Boolean)) as string[];
+    const exactMatch = allHrefs.find((href) => href === fullPath);
+    if (exactMatch) return exactMatch;
     const matches = allHrefs.filter((href) =>
-      pathname === href || pathname.startsWith(href + "/")
+      !href.includes("?") && (pathname === href || pathname.startsWith(href + "/"))
     );
     if (matches.length === 0) return null;
     return matches.sort((a, b) => b.length - a.length)[0];
-  }, [pathname]);
+  }, [pathname, searchParams]);
 
   return (
     <aside className="fixed left-0 top-0 h-full w-60 bg-surface-container-lowest z-50 flex flex-col border-r border-outline-variant/30 shadow-[0_1px_8px_rgba(0,0,0,0.02)] select-none">
@@ -175,86 +210,107 @@ export function SellerSidebar({
         </Link>
       </div>
 
-      {/* Navigation Groups */}
-      <nav className="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-space-xs">
-        {SELLER_NAV_GROUPS.map((group, gIdx) => (
-          <div key={gIdx} className={cn(group.title && "pt-space-xs")}>
-            {group.title && (
-              <p className="px-space-sm py-1 font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">
-                {group.title}
-              </p>
-            )}
-            <div className="space-y-0.5 mt-0.5">
-              {group.items.map((item) => {
-                const isActive = Boolean(item.href && item.href === activeHref);
-
-                const isOrdersItem = item.key === "orders";
-                const displayBadge = isOrdersItem
-                  ? unreadCount > 0
-                    ? unreadCount > 9
-                      ? "9+"
-                      : String(unreadCount)
-                    : undefined
-                  : item.badge;
-                const badgeStyle = isOrdersItem ? "error" : item.badgeVariant;
-
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    onMouseEnter={() => {
-                      if (item.key === "orders") void prefetchSellerOrders();
-                      else if (item.key === "products") void prefetchSellerProducts(0, 10, "ALL");
-                      else if (item.key === "flash-sale") void prefetchFlashSaleData();
-                      else if (item.key === "vouchers") void prefetchSellerVouchers();
-                      else if (item.key === "profile") void prefetchSellerProfile();
-                      else if (item.key === "reviews") void prefetchSellerReviews();
-                      else if (item.key === "wallet") void prefetchSellerWallet();
-                    }}
-                    onClick={() => {
-                      if (isOrdersItem) {
-                        markAllAsSeen();
-                      }
-                    }}
-                    className={cn(
-                      "flex items-center justify-between px-space-sm py-2 rounded-lg transition-colors font-body-md text-body-md",
-                      isActive
-                        ? "bg-emerald-50 text-emerald-700 font-semibold border-l-[3px] border-emerald-500 rounded-r-lg rounded-l-none"
-                        : "text-secondary hover:bg-surface-container-low hover:text-on-surface"
+      {/* Navigation Groups (Shopee Seller Center Accordion Style) */}
+      <nav className="flex-1 overflow-y-auto px-space-sm py-space-xs space-y-1">
+        {SELLER_NAV_GROUPS.map((group) => {
+          const isCollapsed = Boolean(group.title && collapsedGroups[group.key]);
+          return (
+            <div key={group.key} className={cn(group.title && "pt-1")}>
+              {group.title && (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.key)}
+                  className="w-full flex items-center justify-between px-space-sm py-1.5 rounded-lg text-left hover:bg-surface-container-low/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {group.icon && (
+                      <MaterialSymbol name={group.icon} size="[16px]" className="text-secondary shrink-0" />
                     )}
-                  >
-                    <div className="flex items-center gap-space-sm min-w-0">
-                      <MaterialSymbol
-                        name={item.icon}
-                        size="[20px]"
-                        className={cn(
-                          "shrink-0",
-                          isActive ? "text-emerald-600" : "text-secondary"
-                        )}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </div>
+                    <span className="font-label-sm text-xs font-bold text-on-surface truncate">
+                      {group.title}
+                    </span>
+                  </div>
+                  <MaterialSymbol
+                    name={isCollapsed ? "expand_more" : "expand_less"}
+                    size="[16px]"
+                    className="text-outline shrink-0"
+                  />
+                </button>
+              )}
+              {!isCollapsed && (
+                <div className={cn("space-y-0.5 mt-0.5", group.title && "pl-2")}>
+                  {group.items.map((item) => {
+                    const isActive = Boolean(item.href && item.href === activeHref);
 
-                    {displayBadge && (
-                      <span
+                    const isOrdersItem = item.key === "orders";
+                    const displayBadge = isOrdersItem
+                      ? unreadCount > 0
+                        ? unreadCount > 9
+                          ? "9+"
+                          : String(unreadCount)
+                        : undefined
+                      : item.badge;
+                    const badgeStyle = isOrdersItem ? "error" : item.badgeVariant;
+
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        onMouseEnter={() => {
+                          if (item.key.startsWith("orders")) void prefetchSellerOrders();
+                          else if (item.key.startsWith("products")) void prefetchSellerProducts(0, 10, "ALL");
+                          else if (item.key.startsWith("flash-sale")) void prefetchFlashSaleData();
+                          else if (item.key === "vouchers") void prefetchSellerVouchers();
+                          else if (item.key === "profile") void prefetchSellerProfile();
+                          else if (item.key === "reviews") void prefetchSellerReviews();
+                          else if (item.key === "wallet") void prefetchSellerWallet();
+                        }}
+                        onClick={() => {
+                          if (isOrdersItem) {
+                            markAllAsSeen();
+                          }
+                        }}
                         className={cn(
-                          "font-label-sm text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0",
-                          badgeStyle === "error"
-                            ? "bg-error text-on-error"
-                            : badgeStyle === "seller"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-surface-container text-secondary"
+                          "flex items-center justify-between px-space-sm py-1.5 rounded-lg transition-colors font-body-md text-[13px]",
+                          isActive
+                            ? "bg-emerald-50 text-emerald-700 font-semibold border-l-[3px] border-emerald-500 rounded-r-lg rounded-l-none"
+                            : "text-secondary hover:bg-surface-container-low hover:text-on-surface"
                         )}
                       >
-                        {displayBadge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
+                        <div className="flex items-center gap-space-sm min-w-0">
+                          <MaterialSymbol
+                            name={item.icon}
+                            size="[18px]"
+                            className={cn(
+                              "shrink-0",
+                              isActive ? "text-emerald-600" : "text-secondary"
+                            )}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+
+                        {displayBadge && (
+                          <span
+                            className={cn(
+                              "font-label-sm text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0",
+                              badgeStyle === "error"
+                                ? "bg-error text-on-error"
+                                : badgeStyle === "seller"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-surface-container text-secondary"
+                            )}
+                          >
+                            {displayBadge}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
       {/* Footer Quick Links */}

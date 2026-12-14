@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -43,6 +43,15 @@ function OAuth2RedirectContent() {
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
   const t = useTranslations('auth.google.callback');
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const [state, setState] = useState<CallbackState>(() => {
     // Compute initial state synchronously từ URL để tránh setState trong effect.
@@ -106,7 +115,7 @@ function OAuth2RedirectContent() {
         );
 
         // Đóng popup sau 200ms
-        setTimeout(() => window.close(), CLOSE_DELAY_SUCCESS_MS);
+        closeTimerRef.current = setTimeout(() => window.close(), CLOSE_DELAY_SUCCESS_MS);
       } catch (err) {
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : t('errorUNKNOWN');
@@ -115,7 +124,7 @@ function OAuth2RedirectContent() {
           origin
         );
         setState({ kind: 'error', message: msg });
-        setTimeout(() => window.close(), CLOSE_DELAY_ERROR_MS);
+        closeTimerRef.current = setTimeout(() => window.close(), CLOSE_DELAY_ERROR_MS);
       }
     })();
 

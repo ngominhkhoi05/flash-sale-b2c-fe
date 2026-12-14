@@ -409,7 +409,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
                 <span className="font-bold text-sm text-on-surface">{order.storeName || "Vibe Store"}</span>
               </div>
               <Link
-                href={`/products?storeId=${order.storeId}`}
+                href={`/stores/${order.storeId}`}
                 className="px-3 py-1.5 rounded-lg border border-outline-variant/60 text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors"
               >
                 Xem shop

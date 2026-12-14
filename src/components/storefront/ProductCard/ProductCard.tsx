@@ -72,6 +72,13 @@ function ProductImage({
       <img
         src={imageUrlWithFallback(imageUrl, "product")}
         alt={imageAlt ?? ""}
+        onError={(e) => {
+          const target = e.currentTarget;
+          if (!target.dataset.fallbackApplied) {
+            target.dataset.fallbackApplied = "1";
+            target.src = "/images/placeholder-product.png";
+          }
+        }}
         className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
       />
     </div>

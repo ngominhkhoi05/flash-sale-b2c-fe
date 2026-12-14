@@ -8,6 +8,8 @@ import {
   getOrderById,
   cancelOrderById,
   getOrdersByCode,
+  getOrderFailedDetailByCode,
+  getOrderExpiredDetailByCode,
   type GetOrdersParams,
   type BackendOrderDetail,
 } from "./api";
@@ -75,14 +77,7 @@ export function useOrderById(orderId: number | undefined) {
 export function useOrderFailedByCode(orderCode: string) {
   return useQuery<OrderFailedView>({
     queryKey: [...orderKeys.all, "failed", orderCode] as const,
-    queryFn: () => getOrdersByCode(orderCode).then(async () => {
-      // TODO(api): Khi BE có endpoint `GET /api/v1/orders/{code}/failed-detail`
-      // thì thay bằng call riêng. Hiện tại dùng cùng getOrdersByCode + adapt
-      // sang failed view tại PageContent layer.
-      throw new Error(
-        "useOrderFailedByCode: chưa wire BE — dùng mock tại FailedPageContent",
-      );
-    }),
+    queryFn: () => getOrderFailedDetailByCode(orderCode),
     enabled: orderCode.length > 0,
     staleTime: 1000 * 30,
   });
@@ -100,14 +95,7 @@ export function useOrderFailedByCode(orderCode: string) {
 export function useOrderExpiredByCode(orderCode: string) {
   return useQuery<OrderExpiredView>({
     queryKey: [...orderKeys.all, "expired", orderCode] as const,
-    queryFn: () => getOrdersByCode(orderCode).then(async () => {
-      // TODO(api): Khi BE có endpoint `GET /api/v1/orders/{code}/expired-detail`
-      // thì thay bằng call riêng. Hiện tại dùng cùng getOrdersByCode + adapt
-      // sang expired view tại PageContent layer.
-      throw new Error(
-        "useOrderExpiredByCode: chưa wire BE — dùng mock tại ExpiredPageContent",
-      );
-    }),
+    queryFn: () => getOrderExpiredDetailByCode(orderCode),
     enabled: orderCode.length > 0,
     staleTime: 1000 * 30,
   });

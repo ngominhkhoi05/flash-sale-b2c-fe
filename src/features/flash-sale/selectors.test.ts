@@ -150,7 +150,17 @@ describe("filterItemsByCategory", () => {
 
   it("trả về tất cả items khi item không có categoryId (filter là best-effort)", () => {
     const items = [mkItem(1), mkItem(2)];
-    // Hiện tại BE chưa trả categoryId → filter trả về all (no-op)
     expect(filterItemsByCategory(items, 5)).toHaveLength(2);
+  });
+
+  it("lọc đúng items khi có categoryId", () => {
+    const items = [
+      mkItem(1, { categoryId: 5 }),
+      mkItem(2, { categoryId: 11 }),
+      mkItem(3, { categoryId: 5 }),
+    ];
+    const filtered = filterItemsByCategory(items, 5);
+    expect(filtered).toHaveLength(2);
+    expect(filtered.map((i) => i.id)).toEqual([1, 3]);
   });
 });
