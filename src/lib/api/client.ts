@@ -254,6 +254,18 @@ export function requestNewAccessToken(): Promise<string | null> {
   return refreshInFlight;
 }
 
+const REFRESH_LOCK_NAME = "fs-auth-refresh";
+
+/**
+ * Xếp hàng refresh giữa các tab cùng origin (localStorage dùng chung).
+ * Trình duyệt không có Web Locks → chạy thẳng (single-flight trong tab vẫn áp dụng).
+ */
+function withCrossTabRefreshLock<T>(fn: () => T | Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) return Promise.resolve().then(fn);
+  return locks.request(REFRESH_LOCK_NAME, () => fn()) as Promise<T>;
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
@@ -262,7 +274,15 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
 
-  const token = await exchangeRefreshToken(refreshToken);
+  const token = await withCrossTabRefreshLock(() => {
+    // Chờ lock xong, tab khác có thể đã xoay token (BE-7 chỉ cho 1 lần dùng
+    // mỗi refresh token) → dùng luôn cặp token mới, không gọi BE nữa.
+    const latest = getRefreshToken();
+    if (!latest) return null;
+    const access = getAccessToken();
+    if (latest !== refreshToken && access) return access;
+    return exchangeRefreshToken(latest);
+  });
   if (!token && typeof window !== "undefined") {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }

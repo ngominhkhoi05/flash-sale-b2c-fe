@@ -367,3 +367,72 @@ describe("apiFetch – 2 tab cùng refresh (tab này thua)", () => {
     }
   });
 });
+
+// Race thật trên trình duyệt (BE-7 đã deploy): tab thua nhận 401 TRƯỚC khi tab
+// thắng kịp lưu refresh token mới → onRefreshFailed không thấy token đổi và
+// xoá phiên của cả 2 tab. Xếp hàng refresh giữa các tab bằng Web Locks.
+describe("requestNewAccessToken – xếp hàng giữa các tab (Web Locks)", () => {
+  const ORIGINAL_LOCKS = Object.getOwnPropertyDescriptor(navigator, "locks");
+
+  function installFakeLocks() {
+    const queues = new Map<string, Promise<unknown>>();
+    const locks = {
+      request: (name: string, cb: () => unknown) => {
+        const prev = queues.get(name) ?? Promise.resolve();
+        const run = prev.then(() => cb());
+        queues.set(name, run.catch(() => undefined));
+        return run;
+      },
+    };
+    Object.defineProperty(navigator, "locks", { configurable: true, value: locks });
+    return locks;
+  }
+
+  afterEach(() => {
+    if (ORIGINAL_LOCKS) Object.defineProperty(navigator, "locks", ORIGINAL_LOCKS);
+    else delete (navigator as unknown as { locks?: unknown }).locks;
+  });
+
+  it("tab khác đang refresh và đã xoay token → tab này dùng token mới, KHÔNG gọi refresh-token", async () => {
+    const locks = installFakeLocks();
+    const handler = vi.fn();
+    window.addEventListener("fs:session-expired", handler);
+    try {
+      const { client } = await load();
+      client.setAccessToken("expired-access");
+      client.setRefreshToken("rt-1");
+      const fetchMock = vi.fn(async () => json(401, { code: "AUTH_401_REFRESH_TOKEN" }));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Tab kia giữ lock trước, xoay token xong mới nhả
+      const otherTab = locks.request("fs-auth-refresh", async () => {
+        await new Promise((r) => setTimeout(r, 10));
+        window.localStorage.setItem("fs_access_token", "other-tab-access");
+        window.localStorage.setItem("fs_refresh_token", "rt-2");
+      });
+
+      const token = await client.requestNewAccessToken();
+      await otherTab;
+      expect(token).toBe("other-tab-access");
+      expect(refreshCalls(fetchMock)).toBe(0);
+      expect(client.getRefreshToken()).toBe("rt-2");
+      expect(handler).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("fs:session-expired", handler);
+    }
+  });
+
+  it("có Web Locks nhưng không tab nào xoay token → vẫn refresh bình thường", async () => {
+    installFakeLocks();
+    const { client } = await load();
+    client.setRefreshToken("rt-1");
+    const fetchMock = vi.fn(async () =>
+      json(200, { data: { accessToken: "new-access", refreshToken: "rt-2" } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(client.requestNewAccessToken()).resolves.toBe("new-access");
+    expect(refreshCalls(fetchMock)).toBe(1);
+    expect(client.getRefreshToken()).toBe("rt-2");
+  });
+});
