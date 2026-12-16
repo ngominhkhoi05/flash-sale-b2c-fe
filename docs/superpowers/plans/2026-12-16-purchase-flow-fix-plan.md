@@ -6,10 +6,11 @@
 
 ## 0. Cách dùng file này
 
-- Mỗi **Batch** (A–E) là 1 phiên làm việc độc lập, 1 nhánh `fix/...`, 1 PR.
+- Mỗi **Batch** (A–E) là 1 phiên làm việc. **Cả 5 phiên làm trên CÙNG 1 nhánh `fix/purchase-flow`** (quyết định của user 2026-12-16), mỗi batch = 1 hoặc vài commit riêng, cuối cùng 1 PR.
+- Vì chung nhánh và chung thư mục làm việc → **chạy TUẦN TỰ, không song song**: phiên sau chỉ bắt đầu khi phiên trước đã commit xong và `git status` sạch. Không dùng worktree (git không cho 2 worktree checkout cùng 1 nhánh).
 - Mở phiên mới → copy nguyên **Prompt** của batch (mục 5) → dán vào chat.
-- Thứ tự & phụ thuộc: xem mục 3. Batch A phải merge trước D.
-- Khi xong 1 batch: cập nhật cột **Trạng thái** ở mục 2 (trong chính nhánh fix của batch đó).
+- Thứ tự cố định: **A → B → C → E → D** (xem mục 3).
+- Khi xong 1 batch: cập nhật cột **Trạng thái** ở mục 2 (commit kèm trong batch đó, trên nhánh `fix/purchase-flow`).
 - Câu hỏi cần BE trả lời: mục 4. Item phụ thuộc BE thì **không được tự đoán**, phải hỏi user.
 
 ### Lưu ý môi trường
@@ -37,7 +38,7 @@
 
 ## 1. Tổng quan
 
-26 lỗi/thiếu sót, chia 5 batch theo **file chạm tới** (để chạy song song không conflict):
+26 lỗi/thiếu sót, chia 5 batch theo **file chạm tới** (mỗi batch một phạm vi file rõ ràng, làm tuần tự trên cùng nhánh):
 
 | Batch | Chủ đề | Mức | Lỗi (#) | File chính | Cần user/BE quyết? |
 |---|---|---|---|---|---|
@@ -114,14 +115,16 @@
 ## 3. Thứ tự & phụ thuộc
 
 ```text
-A (contract) ──► D (cart checkout)
-B (product detail)      ─┐
-C (confirm flash sale)   ├─ chạy song song được (khác file), mỗi batch 1 worktree
-E (QR + success)        ─┘
+Nhánh duy nhất: fix/purchase-flow  (tạo từ docs/purchase-flow-fix-plan, chứa sẵn plan + OpenAPI index)
+
+A (contract) ─► B (product detail) ─► C (confirm flash sale) ─► E (QR + success) ─► D (cart checkout)
+
 Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 ```
 
-- Batch song song → **bắt buộc** `git-worktree.mdc` (mỗi phiên 1 worktree, base `origin/dev`).
+- Lý do thứ tự: A sửa adapter dùng chung (D cần) · C thêm `confirmCodPayment` (E dùng) · D để cuối vì phụ thuộc A và chờ BE trả lời Q1/Q2 lâu nhất.
+- Điều kiện bắt đầu mỗi phiên: đang ở `fix/purchase-flow`, `git status` sạch, các batch đứng trước đã ✅ ở mục 2 và có commit trên nhánh. Không đạt → DỪNG, báo user.
+- Commit trên nhánh này của các batch trước là **đã được user duyệt** theo plan — check parallel work (Bước 0.0) vẫn phải chạy và báo kết quả, nhưng chỉ DỪNG khi thấy commit/thay đổi **ngoài** các batch trong plan này hoặc `git status` không sạch.
 - C và E cùng sửa `features/checkout/payment.api.ts` nếu thêm `confirmCodPayment` → **C sở hữu** việc thêm hàm này; E chỉ dùng.
 - Ước lượng: A ~0.5 ngày · B ~0.5–1 · C ~1 · D ~1 · E ~1.
 
@@ -150,15 +153,19 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 QUY TẮC BẮT BUỘC (không được bỏ qua, không tự rationalize):
 1. Đọc trước khi code: AGENTS.md, docs/CLAUDE.md (read-only, KHÔNG sửa — đặc biệt §4, §6, §7, §8, §11, §12;
    bảng "Căn cứ từ docs/CLAUDE.md" ở mục 0 của plan), và các rule:
-   .cursor/rules/{workflow-process,anti-drift-workflow,git-workflow,git-worktree,testing-required,
+   .cursor/rules/{workflow-process,anti-drift-workflow,git-workflow,testing-required,
    api-data,flash-sale-b2c-api,flash-sale-payment,error-handling,i18n,component-pattern,no-overengineering}.mdc
    + node_modules/next/dist/docs/ cho API Next 16 nếu đụng route/page.
 2. Mở đầu MỖI response bằng checklist anti-drift (tick ✅/❌).
 3. Bước 0.0 — chạy 4 check parallel work (git fetch origin dev; git log origin/dev -20;
-   git log origin/dev --since="7 days ago" -- <từng file trong scope>; plan cùng ngày; git worktree list).
-   Có dấu hiệu → DỪNG, hỏi user (đợi / tách worktree / huỷ).
-4. Nhánh: git fetch origin dev → tạo nhánh từ origin/dev, tên tiếng Anh: fix/<short-desc>.
-   Nếu chạy song song với batch khác → dùng git worktree (git-worktree.mdc).
+   git log origin/dev --since="7 days ago" -- <từng file trong scope>; git log fix/purchase-flow --oneline -20;
+   plan cùng ngày; git worktree list). Commit của các batch trước trong plan này là hợp lệ (user đã duyệt);
+   thấy thay đổi KHÁC ngoài plan hoặc git status không sạch → DỪNG, hỏi user.
+4. Nhánh: TẤT CẢ batch làm trên 1 nhánh duy nhất fix/purchase-flow (user quyết định 2026-12-16).
+   - Nếu nhánh đã có: git checkout fix/purchase-flow. Nếu chưa có: báo user, KHÔNG tự tạo nhánh khác.
+   - KHÔNG tạo nhánh riêng cho batch, KHÔNG dùng worktree, KHÔNG chạy song song với phiên khác.
+   - Kiểm tra mục 2: các batch đứng trước (thứ tự A → B → C → E → D) phải ✅; nếu chưa → DỪNG, báo user.
+   - Chỉ commit file thuộc phạm vi batch mình (git add theo đường dẫn, KHÔNG git add . / -A).
    CẤM commit lên dev. CẤM push. CẤM sửa backend. CẤM tạo app/api/** hoặc pages/.
 5. Đây là thay đổi PAYMENT (sensitive) → trình plan ngắn (file sửa, test sẽ viết, rủi ro) và
    CHỜ user duyệt trước khi sửa code. Item ghi "chờ user/BE" → hỏi, KHÔNG tự đoán.
@@ -170,7 +177,8 @@ QUY TẮC BẮT BUỘC (không được bỏ qua, không tự rationalize):
 8. i18n: KHÔNG hard-code text mới; thêm key vào cả messages/vi.json + messages/en.json; lỗi API qua error.<CODE>.
 9. Tiền: decimal.js, format formatVND. Không thêm lib mới. Không refactor ngoài scope.
 10. Kết thúc: npm run test, npm run lint, npm run build, npx tsc --noEmit → báo pass/fail thật kèm output lỗi.
-    Commit conventional (fix(scope): ...), merge origin/dev vào nhánh, DỪNG không push.
+    Commit conventional (fix(scope): ...) trên fix/purchase-flow, ghi "Batch X" trong commit body, DỪNG không push.
+    Chỉ batch CUỐI (D) mới git fetch origin dev + git merge origin/dev vào nhánh (conflict → DỪNG, hỏi user).
     Cập nhật cột "Trạng thái" của các item đã xong trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md.
     Báo cáo theo format "Báo cáo sau khi hoàn thành task" trong AGENTS.md. Không tuyên bố "perfect/100%".
 ```
@@ -179,7 +187,7 @@ QUY TẮC BẮT BUỘC (không được bỏ qua, không tự rationalize):
 
 ```text
 Thực hiện Batch A trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md (lỗi #11, #12, #13, #14, #15).
-Đọc mục 2 "Batch A" của file đó trước. Nhánh: fix/checkout-contract-mapping.
+Đọc mục 2 "Batch A" của file đó trước. Nhánh: fix/purchase-flow (batch đầu tiên).
 
 Phạm vi file: src/features/checkout/api.ts, src/features/checkout/types.ts (nếu cần),
 src/features/flash-sale/api.ts và test tương ứng (api.test.ts). KHÔNG sửa component.
@@ -197,7 +205,7 @@ Trả lời tôi bằng tiếng Việt.
 
 ```text
 Thực hiện Batch B trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md (lỗi #1, #2, #22).
-Đọc mục 2 "Batch B". Nhánh: fix/product-detail-flash-sale-purchase.
+Đọc mục 2 "Batch B". Nhánh: fix/purchase-flow (yêu cầu Batch A ✅).
 
 Phạm vi file: src/components/product-detail/ProductDetailPage.tsx (+ ProductCtaButtons.tsx nếu cần),
 test tương ứng, messages/vi.json + en.json.
@@ -216,7 +224,7 @@ Trả lời tôi bằng tiếng Việt.
 
 ```text
 Thực hiện Batch C trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md (lỗi #3, #4, #16, #17, #18).
-Đọc mục 2 "Batch C" và mục 4 (Q5). Nhánh: fix/flash-sale-confirm-payment.
+Đọc mục 2 "Batch C" và mục 4 (Q5). Nhánh: fix/purchase-flow (yêu cầu Batch A, B ✅).
 
 Phạm vi file: src/components/storefront/checkout/ConfirmOrderContent.tsx,
 src/features/checkout/payment.api.ts (THÊM confirmCodPayment(orderId) → POST /api/v1/orders/{id}/payment/cod — batch C sở hữu hàm này),
@@ -235,8 +243,8 @@ Trả lời tôi bằng tiếng Việt.
 
 ```text
 Thực hiện Batch D trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md (lỗi #5, #6, #7, #15b, #23, #24, #25).
-Đọc mục 2 "Batch D" và mục 4 (Q1, Q2). Kiểm tra Batch A đã merge vào origin/dev (git log) — nếu chưa → DỪNG, báo user.
-Nhánh: fix/cart-checkout-totals.
+Đọc mục 2 "Batch D" và mục 4 (Q1, Q2). Nhánh: fix/purchase-flow (batch CUỐI — yêu cầu A, B, C, E ✅; nếu chưa → DỪNG, báo user).
+Sau khi xong: git fetch origin dev + git merge origin/dev, chạy lại toàn bộ test/lint/build, báo user để mở 1 PR.
 
 Phạm vi file: src/components/storefront/checkout/CheckoutPageContent.tsx, CheckoutShopCard.tsx,
 VoucherPickerModal.tsx (nếu cần), src/features/checkout/{api.ts,hooks.ts}, test tương ứng, messages/*.json.
@@ -253,11 +261,11 @@ Trả lời tôi bằng tiếng Việt.
 
 ```text
 Thực hiện Batch E trong docs/superpowers/plans/2026-12-16-purchase-flow-fix-plan.md (lỗi #8, #9, #10, #19, #20, #21, #26).
-Đọc mục 2 "Batch E" và mục 4 (Q3, Q4). Nhánh: fix/qr-success-payment-state.
+Đọc mục 2 "Batch E" và mục 4 (Q3, Q4). Nhánh: fix/purchase-flow (yêu cầu A, B, C ✅).
 
 Phạm vi file: src/components/storefront/checkout/{QrPaymentPageContent,QrPaymentModule,SuccessPageContent,SuccessModule}.tsx,
 src/features/checkout/{hooks.ts,usePayment.ts}, src/features/orders/{hooks.ts,types.ts} nếu cần, test tương ứng, messages/*.json.
-KHÔNG thêm hàm vào payment.api.ts (Batch C sở hữu) — nếu cần confirmCodPayment mà C chưa merge → báo user.
+KHÔNG thêm hàm mới vào payment.api.ts — dùng confirmCodPayment do Batch C đã thêm trên nhánh này.
 Mock chỉ được dùng khi isMockMode(). Trang success phải dựa vào paymentStatus/status thật từ BE.
 #20, #21: nếu Q3/Q4 chưa có câu trả lời → hỏi user; có thể làm #8, #9, #10, #19, #26 trước.
 Dừng polling khi trạng thái terminal (SUCCESS/FAILED) hoặc quá expiresAt.
@@ -273,4 +281,5 @@ Trả lời tôi bằng tiếng Việt.
 - [ ] 26 item ở mục 2 chuyển ⬜ → ✅ (hoặc ghi rõ "hoãn — lý do" được user duyệt).
 - [ ] Q1–Q6 có câu trả lời ghi ở mục 4.
 - [ ] Smoke test thủ công trên `npm run dev` (env trỏ server live): SP thường → giỏ → checkout ZaloPay → QR → success; SP flash → reserve → confirm → COD → success; QR để hết hạn → expired.
-- [ ] Mỗi batch: test/lint/build/tsc pass, commit trên nhánh `fix/*`, chưa push.
+- [ ] Mỗi batch: test/lint/build/tsc pass, commit trên nhánh `fix/purchase-flow`, chưa push.
+- [ ] Sau batch D: đã merge `origin/dev` vào `fix/purchase-flow`, test/lint/build/tsc pass, báo user mở 1 PR duy nhất.
