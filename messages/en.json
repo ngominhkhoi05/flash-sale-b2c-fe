@@ -283,6 +283,17 @@
     "OUT_OF_STOCK": "Product is out of stock.",
     "PURCHASE_LIMIT": "You've reached the purchase limit for this product.",
     "SLOT_NOT_ACTIVE": "Flash sale slot is not active.",
+    "ORDER_400_1": "The order must contain at least one product",
+    "ORDER_400_2": "Not enough stock to place this order",
+    "ORDER_400_4": "The store is not approved or is locked",
+    "VOUCHER_404": "Voucher not found",
+    "VOUCHER_400_1": "The voucher has expired",
+    "VOUCHER_400_2": "The voucher is not active yet",
+    "VOUCHER_400_3": "The voucher is fully redeemed",
+    "VOUCHER_400_4": "You have reached the usage limit for this voucher",
+    "VOUCHER_400_5": "The order does not meet the minimum amount for this voucher",
+    "VOUCHER_400_6": "The voucher is temporarily disabled",
+    "VOUCHER_403": "This store voucher does not apply to another store",
     "google_cancelled": "You cancelled the Google sign-in.",
     "google_no_code": "Google did not return an authorisation code. Please try again.",
     "google_state_mismatch": "Invalid sign-in session. Please try again.",
@@ -473,6 +484,9 @@
       "splitBanner": {
         "text": "Your order contains products from {count} shops, so it will be split into {count} separate orders for faster delivery."
       },
+      "submitResult": {
+        "codConfirmFailed": "Order created but COD could not be confirmed. Check it in Orders"
+      },
       "shopCard": {
         "voucherLabel": "Shop voucher:",
         "changeVoucher": "Change code",
@@ -480,14 +494,18 @@
         "shippingFee": "Shipping fee:",
         "shopSubtotal": "Shop subtotal:",
         "estimatedDelivery": "Estimated delivery:",
-        "shopBadge": "Order 1 –"
+        "shopBadge": "Order 1 –",
+        "chooseVoucher": "Choose shop voucher"
       },
       "voucherCard": {
         "title": "VibeMart discount codes",
         "seeAll": "See all codes",
         "placeholder": "Enter a code (e.g. VIBE30K)",
         "apply": "Apply",
-        "removeAria": "Remove code"
+        "removeAria": "Remove code",
+        "invalid": "Code \"{code}\" is invalid or expired",
+        "notApplicable": "This code cannot be applied to this order",
+        "applyError": "Could not apply the code. Try again later"
       },
       "paymentCard": {
         "title": "Payment method",
@@ -506,7 +524,8 @@
         "description": "Free replacement within 30 days for any manufacturer defects, no receipt needed. Applies to Mall & Official Mall products.",
         "price": "Add for only {price}",
         "add": "Add plan",
-        "added": "Added"
+        "added": "Added",
+        "pricePerOrder": "{price}/order"
       },
       "summary": {
         "title": "Order summary",
@@ -546,7 +565,8 @@
           "appliedDone": "Applied",
           "unavailable": "Unavailable",
           "close": "Close",
-          "expires": "Exp: {date}"
+          "expires": "Exp: {date}",
+          "shopTitle": "Choose a voucher from {shop}"
         }
       },
       "empty": "No items to checkout",

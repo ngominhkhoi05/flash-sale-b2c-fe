@@ -392,52 +392,8 @@ describe("submitOrder — items[] in CheckoutStoreOrderRequest (Bug #2)", () => 
     );
   });
 
-  it("does NOT include platformVoucherCode at top level (Bug #3 — Swagger CreateOrderRequest không có field này)", async () => {
-    // BE Swagger: CreateOrderRequest chỉ có shippingAddressId + storeOrders[].
-    // FE đang gửi thêm platformVoucherCode ở top → có thể gây 400 hoặc
-    // bị Jackson bỏ qua. Test này chỉ verify field name bị loại bỏ
-    // khỏi top-level body (move vào storeOrders hoặc bỏ hẳn tuỳ BE quyết).
-    mockApiFetch.mockResolvedValue([
-      {
-        id: 1,
-        orderCode: "FS-261018-ABCD",
-        storeId: 2,
-        storeName: "Shop ABC",
-        status: "PENDING_PAYMENT",
-        paymentStatus: "PENDING",
-        items: [],
-        subtotal: 100_000,
-        shippingFee: 0,
-        discountAmount: 0,
-        totalAmount: 100_000,
-      },
-    ]);
-
-    await submitOrder(
-      {
-        addressId: 10,
-        paymentMethod: "ZALOPAY",
-        platformVoucherCode: "VIBE10",
-        shopSelections: [
-          {
-            storeId: 2,
-            items: [{ variantId: 42, quantity: 1 }],
-            // Cần items[] cho bug #2 — FE phải build từ cart.
-          },
-        ],
-      },
-      "idem-key-456",
-    );
-
-    const body = (
-      mockApiFetch.mock.calls[0]?.[1] as { json?: Record<string, unknown> }
-    )?.json;
-
-    // Bug #3: top-level KHÔNG có platformVoucherCode.
-    // (Có thể FE sẽ move xuống từng storeOrder hoặc bỏ hẳn — verify
-    // ở top là không có.)
-    expect(body).not.toHaveProperty("platformVoucherCode");
-  });
+  // Bug #3 (2026-10-18) thay bởi "Batch D — submitOrder body": voucher sàn chỉ
+  // gửi khi caller truyền (cờ NEXT_PUBLIC_CHECKOUT_PLATFORM_VOUCHER bật).
 });
 
 // ── submitOrder: apiFetch auto-unwrap payload.data (Bug 2026-10-19) ───
@@ -782,5 +738,131 @@ describe("Batch A #12 — adaptVoucher map VoucherResponse", () => {
 
     expect(v.status).toBe("EXHAUSTED");
     expect(v.isDisabled).toBe(true);
+  });
+});
+
+// ── Batch D — contract checkout "đợi sẵn" BE ─────────────────────────────
+// docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md
+describe("Batch D — submitOrder body + kết quả từng đơn", () => {
+  beforeEach(() => mockApiFetch.mockReset());
+
+  const beOrder = (id: number, orderCode: string, status: string) => ({
+    id,
+    orderCode,
+    storeId: id,
+    storeName: "Shop",
+    status,
+    paymentMethod: "COD",
+    paymentStatus: "PENDING",
+    items: [],
+    subtotalAmount: 100_000,
+    voucherDiscountAmount: 0,
+    totalAmount: 100_000,
+  });
+
+  const bodyOf = () =>
+    (mockApiFetch.mock.calls[0][1] as { json: Record<string, unknown> }).json;
+
+  it("KHÔNG gửi platformVoucherCode / buyerNote / vibeCare khi không truyền", async () => {
+    mockApiFetch.mockResolvedValue([]);
+
+    await submitOrder(
+      {
+        addressId: 1,
+        paymentMethod: "COD",
+        shopSelections: [{ storeId: 5, items: [{ variantId: 6, quantity: 1 }] }],
+      },
+      "idem-d",
+    );
+
+    const body = bodyOf();
+    expect(body).not.toHaveProperty("platformVoucherCode");
+    const store = (body.storeOrders as Array<Record<string, unknown>>)[0];
+    expect(store).not.toHaveProperty("buyerNote");
+    expect(store).not.toHaveProperty("vibeCare");
+  });
+
+  it("gửi platformVoucherCode, buyerNote, vibeCare khi caller truyền (cờ đã bật)", async () => {
+    mockApiFetch.mockResolvedValue([]);
+
+    await submitOrder(
+      {
+        addressId: 1,
+        paymentMethod: "ZALOPAY",
+        platformVoucherCode: "VIBE30K",
+        shopSelections: [
+          {
+            storeId: 5,
+            items: [{ variantId: 6, quantity: 1 }],
+            shopVoucherCode: "SHOP10K",
+            buyerNote: "Gọi trước khi giao",
+            vibeCare: true,
+          },
+        ],
+      },
+      "idem-d",
+    );
+
+    const body = bodyOf();
+    expect(body.platformVoucherCode).toBe("VIBE30K");
+    expect((body.storeOrders as Array<Record<string, unknown>>)[0]).toEqual({
+      storeId: 5,
+      items: [{ variantId: 6, quantity: 1 }],
+      voucherCode: "SHOP10K",
+      buyerNote: "Gọi trước khi giao",
+      vibeCare: true,
+    });
+  });
+
+  it("trả về id + orderCode + status của từng đơn (để FE xác nhận COD)", async () => {
+    mockApiFetch.mockResolvedValue([
+      beOrder(18, "ORD-A", "PENDING_PAYMENT"),
+      beOrder(19, "ORD-B", "CONFIRMED"),
+    ]);
+
+    const res = await submitOrder(
+      {
+        addressId: 1,
+        paymentMethod: "COD",
+        shopSelections: [{ storeId: 5, items: [{ variantId: 6, quantity: 1 }] }],
+      },
+      "idem-d",
+    );
+
+    expect(res.orders).toEqual([
+      { id: 18, orderCode: "ORD-A", status: "PENDING_PAYMENT" },
+      { id: 19, orderCode: "ORD-B", status: "CONFIRMED" },
+    ]);
+  });
+});
+
+describe("Batch D — cart vibeCareFeePerOrder (BE-4)", () => {
+  beforeEach(() => mockApiFetch.mockReset());
+
+  const cart = (extra: Record<string, unknown>) => ({
+    id: 1,
+    userId: 5,
+    storeGroups: [],
+    subtotal: 0,
+    totalShippingFee: 0,
+    totalItems: 0,
+    ...extra,
+  });
+
+  const mockCart = (c: unknown) =>
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url === "/api/v1/cart") return c;
+      if (url === "/api/v1/users/addresses") return [];
+      return null;
+    });
+
+  it("= 0 khi BE chưa trả field", async () => {
+    mockCart(cart({}));
+    expect((await getCheckout()).vibeCareFeePerOrder).toBe(0);
+  });
+
+  it("lấy từ CartResponse.vibeCareFeePerOrder khi BE có", async () => {
+    mockCart(cart({ vibeCareFeePerOrder: 15_000 }));
+    expect((await getCheckout()).vibeCareFeePerOrder).toBe(15_000);
   });
 });

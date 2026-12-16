@@ -283,6 +283,17 @@
     "OUT_OF_STOCK": "Sản phẩm đã hết hàng.",
     "PURCHASE_LIMIT": "Bạn đã đạt giới hạn mua cho sản phẩm này.",
     "SLOT_NOT_ACTIVE": "Phiên Flash Sale chưa bắt đầu hoặc đã kết thúc.",
+    "ORDER_400_1": "Đơn hàng phải chứa ít nhất một sản phẩm",
+    "ORDER_400_2": "Số lượng tồn kho sản phẩm không đủ để đặt hàng",
+    "ORDER_400_4": "Gian hàng chưa được duyệt hoặc đang bị khóa, không thể đặt hàng",
+    "VOUCHER_404": "Không tìm thấy mã giảm giá",
+    "VOUCHER_400_1": "Mã giảm giá đã hết hạn sử dụng",
+    "VOUCHER_400_2": "Mã giảm giá chưa đến thời gian hiệu lực",
+    "VOUCHER_400_3": "Mã giảm giá đã hết lượt sử dụng",
+    "VOUCHER_400_4": "Bạn đã dùng hết lượt cho phép đối với mã giảm giá này",
+    "VOUCHER_400_5": "Giá trị đơn hàng chưa đạt mức tối thiểu áp dụng mã",
+    "VOUCHER_400_6": "Mã giảm giá đang bị tạm khóa",
+    "VOUCHER_403": "Mã giảm giá của gian hàng không áp dụng cho đơn hàng gian hàng khác",
     "google_cancelled": "Bạn đã hủy đăng nhập bằng Google.",
     "google_no_code": "Google không trả về mã xác thực. Vui lòng thử lại.",
     "google_state_mismatch": "Phiên đăng nhập không hợp lệ. Vui lòng thử lại.",
@@ -473,6 +484,9 @@
       "splitBanner": {
         "text": "Đơn của bạn gồm sản phẩm từ {count} shop nên sẽ được tách thành {count} đơn hàng riêng biệt nhằm tối ưu vận chuyển."
       },
+      "submitResult": {
+        "codConfirmFailed": "Đã tạo đơn nhưng chưa xác nhận được COD. Kiểm tra trong Đơn hàng"
+      },
       "shopCard": {
         "voucherLabel": "Voucher của shop:",
         "changeVoucher": "Đổi mã",
@@ -480,14 +494,18 @@
         "shippingFee": "Phí giao hàng:",
         "shopSubtotal": "Tạm tính đơn này:",
         "estimatedDelivery": "Giao dự kiến:",
-        "shopBadge": "Đơn 1 –"
+        "shopBadge": "Đơn 1 –",
+        "chooseVoucher": "Chọn voucher shop"
       },
       "voucherCard": {
         "title": "Mã giảm giá VibeMart",
         "seeAll": "Xem thêm mã",
         "placeholder": "Nhập mã giảm giá (vd: VIBE30K)",
         "apply": "Áp dụng",
-        "removeAria": "Gỡ mã giảm giá"
+        "removeAria": "Gỡ mã giảm giá",
+        "invalid": "Mã \"{code}\" không hợp lệ hoặc đã hết hạn",
+        "notApplicable": "Mã không áp dụng được cho đơn này",
+        "applyError": "Không thể áp dụng mã. Thử lại sau"
       },
       "paymentCard": {
         "title": "Phương thức thanh toán",
@@ -506,7 +524,8 @@
         "description": "Đổi mới miễn phí trong 30 ngày nếu có lỗi từ nhà sản xuất, không cần hoá đơn. Áp dụng cho sản phẩm Mall & Official Mall.",
         "price": "Thêm chỉ với {price}",
         "add": "Thêm gói",
-        "added": "Đã thêm"
+        "added": "Đã thêm",
+        "pricePerOrder": "{price}/đơn"
       },
       "summary": {
         "title": "Tóm tắt đơn hàng",
@@ -546,7 +565,8 @@
           "appliedDone": "Đã áp dụng",
           "unavailable": "Không khả dụng",
           "close": "Đóng",
-          "expires": "HSD: {date}"
+          "expires": "HSD: {date}",
+          "shopTitle": "Chọn voucher của {shop}"
         }
       },
       "empty": "Không có sản phẩm để thanh toán",

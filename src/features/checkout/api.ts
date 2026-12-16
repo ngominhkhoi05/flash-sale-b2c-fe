@@ -77,6 +77,8 @@ interface BackendCartResponse {
   totalAmount?: number;
   /** Thêm trong Swagger 2026-10-17: tổng cuối (subtotal + ship - discount). Optional. */
   grandTotal?: number;
+  /** BE-4 (chờ BE, handoff 2026-12-16): phí VibeCare/đơn. Vắng = chưa hỗ trợ. */
+  vibeCareFeePerOrder?: number;
 }
 
 /** AddressResponse (Batch A #11). */
@@ -297,6 +299,11 @@ function adaptOrderResponse(
           ? ("PAID" as const)
           : ("PENDING_PAYMENT" as const),
     orderIds: orders.map((o) => o.id),
+    orders: orders.map((o) => ({
+      id: o.id,
+      orderCode: o.orderCode,
+      status: o.status,
+    })),
   };
 }
 
@@ -332,6 +339,7 @@ function adaptCartToCheckout(
     paymentMethod,
     totalItems: cart.totalItems,
     totalOrders: shopGroups.length,
+    vibeCareFeePerOrder: cart.vibeCareFeePerOrder ?? 0,
   };
 }
 
@@ -465,9 +473,10 @@ export async function applyVoucher(input: {
  * `items[]` → BE trả 400 do `items` là required. Fix: caller phải truyền
  * `items` trong `shopSelections`, FE build sang `items[]` cho mỗi storeOrder.
  *
- * Bug #3 (2026-10-18): Swagger `CreateOrderRequest` không có
- * `platformVoucherCode` ở top-level. Drop field này khỏi body (voucher sàn
- * nếu có sẽ được BE xử lý riêng hoặc qua storeOrders — chờ BE confirm).
+ * Batch D (2026-12-16): `platformVoucherCode`, `storeOrders[].buyerNote`,
+ * `storeOrders[].vibeCare` chưa có ở BE (handoff
+ * docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md). Chỉ gửi khi
+ * caller truyền — caller chỉ truyền khi cờ tương ứng bật (feature-flags.ts).
  */
 export async function submitOrder(
   payload: SubmitOrderRequest,
@@ -480,12 +489,18 @@ export async function submitOrder(
       quantity: it.quantity,
     })),
     voucherCode: s.shopVoucherCode,
+    // Batch D: field BE chưa có (handoff 2026-12-16) — chỉ gửi khi caller truyền.
+    ...(s.buyerNote ? { buyerNote: s.buyerNote } : {}),
+    ...(s.vibeCare ? { vibeCare: true } : {}),
   }));
 
   const body = {
     shippingAddressId: payload.addressId,
     storeOrders,
     paymentMethod: payload.paymentMethod,
+    ...(payload.platformVoucherCode
+      ? { platformVoucherCode: payload.platformVoucherCode }
+      : {}),
   };
 
   const res = await apiFetch<BackendOrder[]>(

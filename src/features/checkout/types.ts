@@ -117,6 +117,8 @@ export interface CheckoutData {
   totalItems: number;
   /** Số shop → số đơn sẽ tách. */
   totalOrders: number;
+  /** Phí VibeCare/đơn do BE cấu hình (BE-4); 0 = BE chưa hỗ trợ. */
+  vibeCareFeePerOrder: number;
 }
 
 /** Response từ API `POST /api/v1/vouchers/apply` (Swagger 2026-10-17). */
@@ -148,10 +150,8 @@ export interface SubmitOrderRequest {
   addressId: number;
   paymentMethod: PaymentMethod;
   /**
-   * @deprecated BE Swagger 2026-10-18 không có `platformVoucherCode`
-   * ở top-level `CreateOrderRequest`. Giữ field này cho tương thích
-   * caller cũ — submitOrder sẽ KHÔNG forward lên BE (xem Bug #3).
-   * Sẽ xoá khi có quyết định BE về voucher sàn.
+   * Voucher sàn — BE chưa hỗ trợ (handoff 2026-12-16 BE-2). Caller chỉ
+   * truyền khi cờ `platformVoucher` bật; có giá trị thì submitOrder gửi lên.
    */
   platformVoucherCode?: string;
   /** Map storeId -> voucher code + note + items[]. */
@@ -160,7 +160,10 @@ export interface SubmitOrderRequest {
     /** Items trong cart của user — BẮT BUỘC gửi theo Swagger. */
     items: Array<{ variantId: number; quantity: number }>;
     shopVoucherCode?: string;
+    /** BE-3 — chỉ truyền khi cờ `buyerNote` bật. */
     buyerNote?: string;
+    /** BE-4 — chỉ truyền khi cờ `vibeCare` bật. */
+    vibeCare?: boolean;
   }>;
   /** Idempotency-Key để chống double submit. (Optional trong body, thường gửi qua header.) */
   idempotencyKey?: string;
@@ -176,6 +179,15 @@ export interface OrderSubmitResponse {
   expiresAt?: string;
   status: "PENDING_PAYMENT" | "PAID" | "FAILED";
   orderIds: number[];
+  /** Từng đơn con (tách theo shop) — dùng để xác nhận COD (Batch D #5). */
+  orders: SubmittedOrder[];
+}
+
+export interface SubmittedOrder {
+  id: number;
+  orderCode: string;
+  /** OrderResponse.status từ BE (vd PENDING_PAYMENT, CONFIRMED). */
+  status: string;
 }
 
 // ─── QR payment page types ────────────────────────────────────────────────

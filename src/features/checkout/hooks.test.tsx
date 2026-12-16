@@ -19,6 +19,7 @@ import {
   useApplyVoucherMutation,
   useSubmitOrderMutation,
   useOrderForQr,
+  CodConfirmationError,
 } from "./hooks";
 import type { CheckoutData } from "./types";
 
@@ -39,6 +40,11 @@ vi.mock("./api", () => ({
   submitOrder: (payload: unknown, key: string) =>
     mockSubmitOrder(payload, key),
   getOrderForQr: (orderCode: string) => mockGetOrderForQr(orderCode),
+}));
+
+const mockConfirmCodPayment = vi.fn();
+vi.mock("./payment.api", () => ({
+  confirmCodPayment: (orderId: number) => mockConfirmCodPayment(orderId),
 }));
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -66,6 +72,7 @@ const MOCK_CHECKOUT: CheckoutData = {
   paymentMethod: "ZALOPAY",
   totalItems: 3,
   totalOrders: 2,
+  vibeCareFeePerOrder: 0,
 };
 
 beforeEach(() => {
@@ -76,6 +83,7 @@ beforeEach(() => {
     mockApplyVoucher,
     mockSubmitOrder,
     mockGetOrderForQr,
+    mockConfirmCodPayment,
   ].forEach((m) => m.mockReset());
 });
 
@@ -290,5 +298,83 @@ describe("useOrderForQr", () => {
     const { wrapper } = withQueryClient();
     renderHook(() => useOrderForQr(""), { wrapper });
     expect(mockGetOrderForQr).not.toHaveBeenCalled();
+  });
+});
+
+// ── Batch D #5 — COD phải được xác nhận (BE không tự confirm, handoff BE-1) ──
+describe("useSubmitOrderMutation — COD (Batch D #5)", () => {
+  const codPayload = {
+    addressId: 1,
+    paymentMethod: "COD" as const,
+    shopSelections: [{ storeId: 1, items: [{ variantId: 9, quantity: 1 }] }],
+  };
+
+  const submitted = (orders: Array<{ id: number; status: string }>) => ({
+    orderCode: orders.map((o) => `ORD-${o.id}`).join(","),
+    status: "PENDING_PAYMENT",
+    orderIds: orders.map((o) => o.id),
+    orders: orders.map((o) => ({ ...o, orderCode: `ORD-${o.id}` })),
+  });
+
+  it("gọi confirmCodPayment cho từng đơn còn PENDING_PAYMENT, bỏ qua đơn đã CONFIRMED", async () => {
+    mockSubmitOrder.mockResolvedValue(
+      submitted([
+        { id: 101, status: "PENDING_PAYMENT" },
+        { id: 102, status: "CONFIRMED" },
+        { id: 103, status: "PENDING_PAYMENT" },
+      ]),
+    );
+    mockConfirmCodPayment.mockResolvedValue({});
+
+    const { wrapper } = withQueryClient();
+    const { result } = renderHook(() => useSubmitOrderMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ payload: codPayload, idempotencyKey: "k" });
+    });
+
+    expect(mockConfirmCodPayment.mock.calls.map((c) => c[0])).toEqual([101, 103]);
+  });
+
+  it("ZALOPAY không gọi confirmCodPayment", async () => {
+    mockSubmitOrder.mockResolvedValue(
+      submitted([{ id: 101, status: "PENDING_PAYMENT" }]),
+    );
+
+    const { wrapper } = withQueryClient();
+    const { result } = renderHook(() => useSubmitOrderMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        payload: { ...codPayload, paymentMethod: "ZALOPAY" },
+        idempotencyKey: "k",
+      });
+    });
+
+    expect(mockConfirmCodPayment).not.toHaveBeenCalled();
+  });
+
+  it("xác nhận COD lỗi → ném CodConfirmationError kèm orderCode, vẫn invalidate giỏ", async () => {
+    mockSubmitOrder.mockResolvedValue(
+      submitted([{ id: 101, status: "PENDING_PAYMENT" }]),
+    );
+    mockConfirmCodPayment.mockRejectedValue(new Error("boom"));
+
+    const { wrapper, qc } = withQueryClient();
+    const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+    const { result } = renderHook(() => useSubmitOrderMutation(), { wrapper });
+
+    let caught: unknown;
+    await act(async () => {
+      try {
+        await result.current.mutateAsync({ payload: codPayload, idempotencyKey: "k" });
+      } catch (e) {
+        caught = e;
+      }
+    });
+
+    expect(caught).toBeInstanceOf(CodConfirmationError);
+    expect((caught as CodConfirmationError).orderCode).toBe("ORD-101");
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["cart"] });
   });
 });

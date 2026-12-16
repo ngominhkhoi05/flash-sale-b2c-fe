@@ -2,11 +2,14 @@
  * CheckoutShopCard – 1 card cho 1 shop (kiện hàng).
  * Header (badge + tên shop + giao dự kiến) + list items + voucher shop +
  * lời nhắn + tạm tính.
+ * Batch D: nút chọn voucher shop (#24); ô lời nhắn chỉ hiện khi `showNote`
+ * (BE chưa có field buyerNote — handoff 2026-12-16 BE-3).
  * Stitch reference: ui-code-dump.md L141–297 (UTC Fashion + TechZone).
  */
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,6 +21,8 @@ interface CheckoutShopCardProps {
   group: CheckoutShopGroup;
   onChangeVoucher?: (group: CheckoutShopGroup) => void;
   onChangeNote?: (storeId: number, note: string) => void;
+  /** Hiện ô lời nhắn — chỉ bật khi BE nhận buyerNote (cờ checkout). */
+  showNote?: boolean;
 }
 
 const BADGE_LABEL: Record<string, string> = {
@@ -29,7 +34,9 @@ export function CheckoutShopCard({
   group,
   onChangeVoucher,
   onChangeNote,
+  showNote = false,
 }: CheckoutShopCardProps) {
+  const t = useTranslations("storefront.checkout.shopCard");
   const [note, setNote] = useState(group.buyerNote ?? "");
 
   const handleNoteBlur = () => {
@@ -76,6 +83,18 @@ export function CheckoutShopCard({
       </div>
 
       {/* ── Voucher shop + đổi mã ───────────────────────────── */}
+      {!group.appliedShopVoucher && onChangeVoucher && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChangeVoucher(group)}
+          className="self-start font-semibold text-xs"
+          data-testid={`choose-shop-voucher-${group.storeId}`}
+        >
+          <MaterialSymbol name="sell" size="sm" />
+          {t("chooseVoucher")}
+        </Button>
+      )}
       {group.appliedShopVoucher && (
         <div className="bg-surface-container-low rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
           <div className="flex items-center gap-2">
@@ -106,6 +125,7 @@ export function CheckoutShopCard({
       )}
 
       {/* ── Lời nhắn cho shop ────────────────────────────────── */}
+      {showNote && (
       <div>
         <input
           value={note}
@@ -118,6 +138,7 @@ export function CheckoutShopCard({
           data-testid={`buyer-note-${group.storeId}`}
         />
       </div>
+      )}
 
       {/* ── Phí ship + tạm tính ──────────────────────────────── */}
       <div className="flex items-center justify-between pt-1 text-sm text-on-surface-variant">

@@ -8,20 +8,27 @@
  *  - Mobile: Single column + sticky bottom submit bar
  *  - Modals: AddressPickerModal, VoucherPickerModal
  *
+ * Batch D (2026-12-16): KHÔNG dùng mock. Tổng tiền = tổng BE thu (totals.ts).
+ * Voucher sàn / VibeCare / ghi chú ẩn sau cờ (feature-flags.ts) cho tới khi
+ * BE hỗ trợ — docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md.
+ *
  * Stitch reference: ui-code-dump.md L1–687.
  */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { v4 as uuidv4 } from "uuid";
 import { ShoppingCart } from "lucide-react";
+import { toast } from "sonner";
+import Decimal from "decimal.js";
 
 import { Button } from "@/components/ui/button";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import { ErrorState } from "@/components/common/ErrorState";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ApiError } from "@/lib/api/client";
 import { ROUTES } from "@/lib/constants";
 import { formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -34,12 +41,15 @@ import {
   Voucher,
 } from "@/features/checkout";
 import {
-  mockCheckoutData,
+  CodConfirmationError,
+  computeCheckoutTotals,
+  getCheckoutFeatureFlags,
   useApplyVoucherMutation,
   useAvailableVouchers,
   useCheckout,
   useSubmitOrderMutation,
 } from "@/features/checkout";
+import type { SubmitOrderRequest } from "@/features/checkout";
 
 import { CheckoutAddressCard } from "./CheckoutAddressCard";
 import { CheckoutSplitOrderBanner } from "./CheckoutSplitOrderBanner";
@@ -66,28 +76,18 @@ const EMPTY_CHECKOUT_DATA: CheckoutData = {
   paymentMethod: "ZALOPAY",
   totalItems: 0,
   totalOrders: 0,
+  vibeCareFeePerOrder: 0,
 };
 
-interface CheckoutPageContentProps {
-  /**
-   * Nếu backend chưa sẵn sàng, cho phép dùng mock data để dev UI.
-   * Mặc định: bật mock để phục vụ stitch demo.
-   */
-  useMockData?: boolean;
-}
-
-export function CheckoutPageContent({
-  useMockData = false,
-}: CheckoutPageContentProps) {
+export function CheckoutPageContent() {
   const t = useTranslations("storefront.checkout");
+  const tError = useTranslations("error");
   const router = useRouter();
+  const flags = getCheckoutFeatureFlags();
 
-  // ── Data fetching ──────────────────────────────────────────────
-  const checkoutQuery = useCheckout(!useMockData);
-  // Mock chỉ khi bật useMockData; đang tải/lỗi KHÔNG dùng mock (Batch C-extra).
-  const data: CheckoutData = useMockData
-    ? mockCheckoutData
-    : (checkoutQuery.data ?? EMPTY_CHECKOUT_DATA);
+  // ── Data fetching (chỉ API thật — Batch D: không dùng mock) ──────
+  const checkoutQuery = useCheckout();
+  const data: CheckoutData = checkoutQuery.data ?? EMPTY_CHECKOUT_DATA;
 
   // ── Local UI state ─────────────────────────────────────────────
   // Địa chỉ user chọn trong picker; chưa chọn → địa chỉ mặc định từ API.
@@ -97,95 +97,56 @@ export function CheckoutPageContent({
     data.paymentMethod,
   );
   const [appliedPlatformVoucher, setAppliedPlatformVoucher] =
-    useState<Voucher | null>(data.appliedPlatformVoucher);
+    useState<Voucher | null>(null);
   const [voucherError, setVoucherError] = useState<string | null>(null);
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [vibecare, setVibecare] = useState(false);
+  // #24: voucher shop đã áp (theo storeId) + shop đang mở picker.
+  const [shopVouchers, setShopVouchers] = useState<Record<number, Voucher>>({});
+  const [voucherStoreId, setVoucherStoreId] = useState<number | null>(null);
+  const [buyerNotes, setBuyerNotes] = useState<Record<number, string>>({});
 
-  // ── Real API: fetch available platform vouchers ──────────────
-  const platformVouchersQuery = useAvailableVouchers("PLATFORM");
-  const availablePlatformVouchers: Voucher[] = useMockData
-    ? [
-        {
-          id: 1,
-          code: "FREESHIP50K",
-          label: "Miễn phí vận chuyển tối đa 50K",
-          shortDescription: "Đơn từ 0₫",
-          scope: "PLATFORM",
-          discountAmount: 50000,
-          expiresAtLabel: "30/12/2026",
-          status: "ACTIVE",
-        },
-        {
-          id: 2,
-          code: "VIBE30K",
-          label: "VIBE30K – Giảm 30K",
-          shortDescription: "Đơn từ 1.000.000₫",
-          scope: "PLATFORM",
-          discountAmount: 30000,
-          minOrderValue: 1000000,
-          expiresAtLabel: "14/10/2026",
-          status: "ACTIVE",
-        },
-        {
-          id: 3,
-          code: "MEGA100K",
-          label: "MEGA100K – Giảm 100K",
-          shortDescription: "Đơn từ 2.000.000₫",
-          scope: "PLATFORM",
-          discountAmount: 100000,
-          minOrderValue: 2000000,
-          expiresAtLabel: "30/11/2026",
-          status: "EXPIRED",
-        },
-        {
-          id: 4,
-          code: "WELCOME15",
-          label: "WELCOME15 – Giảm 15%",
-          shortDescription: "Đơn đầu tiên",
-          scope: "PLATFORM",
-          discountPercent: 0.15,
-          maxDiscount: 50000,
-          expiresAtLabel: "01/01/2027",
-          status: "ACTIVE",
-        },
-      ]
-    : (platformVouchersQuery.data ?? []);
+  // #15b: 1 Idempotency-Key cho cùng 1 nội dung đơn; chặn bấm đúp.
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+  const submittingRef = useRef(false);
+
+  // ── Vouchers (BE) ──────────────────────────────────────────────
+  const platformVouchersQuery = useAvailableVouchers(
+    "PLATFORM",
+    undefined,
+    flags.platformVoucher,
+  );
+  const availablePlatformVouchers: Voucher[] = platformVouchersQuery.data ?? [];
+  const shopVouchersQuery = useAvailableVouchers(
+    "SHOP",
+    voucherStoreId ?? undefined,
+    voucherStoreId !== null,
+  );
 
   // ── Mutations ──────────────────────────────────────────────────
   const applyVoucherMut = useApplyVoucherMutation();
   const submitMut = useSubmitOrderMutation();
 
   // ── Derived ────────────────────────────────────────────────────
-  const shopGroups: CheckoutShopGroup[] = data.shopGroups;
+  const shopGroups: CheckoutShopGroup[] = data.shopGroups.map((g) => ({
+    ...g,
+    appliedShopVoucher: shopVouchers[g.storeId],
+  }));
+  const vibeCareAvailable = flags.vibeCare && data.vibeCareFeePerOrder > 0;
+  const totals = computeCheckoutTotals({
+    shopGroups,
+    platformVoucherDiscount:
+      flags.platformVoucher && appliedPlatformVoucher
+        ? appliedPlatformVoucher.discountAmount
+        : 0,
+    vibeCareFeePerOrder:
+      vibeCareAvailable && vibecare ? data.vibeCareFeePerOrder : 0,
+  });
+  const voucherStore = shopGroups.find((g) => g.storeId === voucherStoreId);
 
-  const subtotal = useMemo(
-    () =>
-      shopGroups.reduce((sum, g) => sum + Number(g.shopSubtotal ?? 0), 0),
-    [shopGroups],
-  );
-  const shippingFee = useMemo(
-    () => shopGroups.reduce((sum, g) => sum + Number(g.shippingFee ?? 0), 0),
-    [shopGroups],
-  );
-  const shopVoucherDiscount = useMemo(
-    () =>
-      shopGroups.reduce(
-        (sum, g) => sum + Number(g.appliedShopVoucher?.discountAmount ?? 0),
-        0,
-      ),
-    [shopGroups],
-  );
-  const platformVoucherDiscount = appliedPlatformVoucher
-    ? Number(appliedPlatformVoucher.discountAmount ?? 0)
-    : 0;
-  const totalDiscount = shopVoucherDiscount + platformVoucherDiscount;
-  const vibecareFee = vibecare ? 15000 * shopGroups.length : 0;
-  const grandTotal = Math.max(
-    0,
-    subtotal + shippingFee + vibecareFee - totalDiscount,
-  );
+  const errorMessage = (err: unknown, fallback: string) =>
+    err instanceof ApiError && tError.has(err.code) ? tError(err.code) : fallback;
 
   // ── Handlers ───────────────────────────────────────────────────
   const handleSelectAddress = (addr: Address) => {
@@ -195,35 +156,58 @@ export function CheckoutPageContent({
 
   const handleApplyVoucherCode = async (code: string) => {
     setVoucherError(null);
-    // Simple in-mock validation: must be in available platform vouchers.
     const match = availablePlatformVouchers.find(
       (v) => v.code.toUpperCase() === code.toUpperCase(),
     );
     if (!match) {
-      setVoucherError(`Mã "${code}" không hợp lệ hoặc đã hết hạn.`);
+      setVoucherError(t("voucherCard.invalid", { code }));
       return;
     }
     if (match.isDisabled) {
-      setVoucherError(match.disabledReason ?? "Mã chưa đủ điều kiện áp dụng.");
-      return;
-    }
-    if (useMockData) {
-      setAppliedPlatformVoucher(match);
+      setVoucherError(match.disabledReason ?? t("voucherCard.notApplicable"));
       return;
     }
     try {
+      // BE-2: voucher sàn tính trên tổng sau voucher shop (handoff 2026-12-16).
       const res = await applyVoucherMut.mutateAsync({
         voucherCode: match.code,
-        orderAmount: subtotal,
+        orderAmount: new Decimal(totals.subtotal)
+          .minus(totals.shopVoucherDiscount)
+          .toNumber(),
       });
       if (res.applied) {
-        setAppliedPlatformVoucher(res.voucher);
+        setAppliedPlatformVoucher({ ...match, discountAmount: res.discountAmount });
       } else {
-        setVoucherError("Mã không áp dụng được cho đơn này.");
+        setVoucherError(t("voucherCard.notApplicable"));
       }
     } catch (err) {
-      console.error("[checkout] applyVoucher", err);
-      setVoucherError("Không thể áp dụng mã. Vui lòng thử lại.");
+      setVoucherError(errorMessage(err, t("voucherCard.applyError")));
+    }
+  };
+
+  // #24: áp voucher shop qua BE (`POST /vouchers/apply` kèm storeId).
+  const handleSelectShopVoucher = async (storeId: number, voucher: Voucher) => {
+    const group = shopGroups.find((g) => g.storeId === storeId);
+    setVoucherStoreId(null);
+    if (!group) return;
+    try {
+      const res = await applyVoucherMut.mutateAsync({
+        voucherCode: voucher.code,
+        orderAmount: group.shopSubtotal,
+        storeId,
+      });
+      if (!res.applied) {
+        toast.error(t("voucherCard.notApplicable"));
+        return;
+      }
+      setShopVouchers((prev) => ({
+        ...prev,
+        [storeId]: { ...voucher, discountAmount: res.discountAmount },
+      }));
+      // Mức giảm voucher sàn phụ thuộc tổng sau voucher shop → áp lại.
+      setAppliedPlatformVoucher(null);
+    } catch (err) {
+      toast.error(errorMessage(err, t("voucherCard.applyError")));
     }
   };
 
@@ -236,86 +220,102 @@ export function CheckoutPageContent({
   };
 
   const handleChangeNote = (storeId: number, note: string) => {
-    // Note sent at submit time (BE doesn't have a per-shop note endpoint yet).
-    void storeId;
-    void note;
+    setBuyerNotes((prev) => ({ ...prev, [storeId]: note }));
   };
 
+  const buildPayload = (addressId: number): SubmitOrderRequest => ({
+    addressId,
+    paymentMethod,
+    // Chỉ gửi field BE chưa hỗ trợ khi cờ bật (handoff BE-2/3/4).
+    ...(flags.platformVoucher && appliedPlatformVoucher
+      ? { platformVoucherCode: appliedPlatformVoucher.code }
+      : {}),
+    shopSelections: shopGroups.map((g) => ({
+      storeId: g.storeId,
+      items: g.items.map((it) => ({
+        variantId: it.variantId,
+        quantity: it.quantity,
+      })),
+      shopVoucherCode: g.appliedShopVoucher?.code,
+      ...(flags.buyerNote && buyerNotes[g.storeId]
+        ? { buyerNote: buyerNotes[g.storeId] }
+        : {}),
+      ...(vibeCareAvailable && vibecare ? { vibeCare: true } : {}),
+    })),
+  });
+
   const handleSubmit = async () => {
-    if (!selectedAddress) return;
-    if (useMockData) {
-      // Mock flow: chuyển sang màn xác nhận
-      router.push(`${ROUTES.ORDERS}?mock=checkout-success`);
-      return;
+    if (!selectedAddress || submittingRef.current) return;
+    submittingRef.current = true;
+
+    const payload = buildPayload(selectedAddress.id);
+    // Cùng nội dung đơn → cùng key (thử lại an toàn); đổi giỏ/lựa chọn → key mới.
+    const signature = JSON.stringify(payload);
+    if (idempotencyRef.current?.signature !== signature) {
+      idempotencyRef.current = { signature, key: uuidv4() };
     }
+
     try {
       const res = await submitMut.mutateAsync({
-        payload: {
-          addressId: selectedAddress.id,
-          paymentMethod,
-          platformVoucherCode: appliedPlatformVoucher?.code,
-          shopSelections: shopGroups.map((g) => ({
-            storeId: g.storeId,
-            // Fix Bug #2 (2026-10-18): BE CheckoutStoreOrderRequest REQUIRED items[].
-            // Map từ CheckoutShopGroup.items (đã có variantId + quantity).
-            items: g.items.map((it) => ({
-              variantId: it.variantId,
-              quantity: it.quantity,
-            })),
-            shopVoucherCode: g.appliedShopVoucher?.code,
-            buyerNote: g.buyerNote,
-          })),
-          idempotencyKey: uuidv4(),
-        },
-        idempotencyKey: uuidv4(),
+        payload,
+        idempotencyKey: idempotencyRef.current.key,
       });
-      if (paymentMethod === "ZALOPAY") {
-        router.push(`/checkout/qr?orderCode=${encodeURIComponent(res.orderCode)}`);
-      } else {
-        router.push(`/checkout/success?orderCode=${encodeURIComponent(res.orderCode)}`);
-      }
+      const code = encodeURIComponent(res.orderCode);
+      router.push(
+        paymentMethod === "ZALOPAY"
+          ? `/checkout/qr?orderCode=${code}`
+          : `/checkout/success?orderCode=${code}`,
+      );
     } catch (err) {
-      console.error("[checkout] submitOrder", err);
+      if (err instanceof CodConfirmationError) {
+        // Đơn đã tạo nhưng chưa xác nhận COD → để user xem ở Đơn hàng.
+        toast.error(t("submitResult.codConfirmFailed"));
+        router.push(ROUTES.ORDERS);
+        return;
+      }
+      toast.error(errorMessage(err, t("summary.errorSubmit")));
+    } finally {
+      submittingRef.current = false;
     }
   };
 
   // ── Summary lines ─────────────────────────────────────────────
   const summaryLines: CheckoutOrderSummaryLine[] = [
     {
-      label: `Tạm tính (${data.totalItems} sản phẩm)`,
-      value: formatVND(subtotal),
+      label: t("summary.subtotal", { count: data.totalItems }),
+      value: formatVND(totals.subtotal),
     },
     {
-      label: `Phí vận chuyển (${data.totalOrders} đơn)`,
-      value: formatVND(shippingFee),
+      label: t("summary.shipping", { count: data.totalOrders }),
+      value: formatVND(totals.shippingFee),
     },
   ];
-  if (shopVoucherDiscount > 0) {
+  if (totals.shopVoucherDiscount > 0) {
     summaryLines.push({
-      label: "Voucher shop",
-      value: `−${formatVND(shopVoucherDiscount)}`,
+      label: t("summary.shopVoucher"),
+      value: `−${formatVND(totals.shopVoucherDiscount)}`,
       highlight: "sale",
     });
   }
-  if (platformVoucherDiscount > 0) {
+  if (totals.platformVoucherDiscount > 0) {
     summaryLines.push({
-      label: `Voucher VibeMart (${appliedPlatformVoucher?.code})`,
-      value: `−${formatVND(platformVoucherDiscount)}`,
+      label: t("summary.platformVoucher", { code: appliedPlatformVoucher?.code ?? "" }),
+      value: `−${formatVND(totals.platformVoucherDiscount)}`,
       highlight: "sale",
     });
   }
-  if (vibecare) {
+  if (totals.vibeCareFee > 0) {
     summaryLines.push({
-      label: "VibeCare (gói bảo hành)",
-      value: `+${formatVND(vibecareFee)}`,
+      label: t("summary.vibeCare"),
+      value: `+${formatVND(totals.vibeCareFee)}`,
       highlight: "secondary",
     });
   }
 
   const canSubmit = Boolean(selectedAddress) && !submitMut.isPending;
-  const isInitialLoading = !useMockData && checkoutQuery.isLoading;
-  const isError = !useMockData && checkoutQuery.isError;
-  const isEmpty = !useMockData && !isInitialLoading && !isError && data.shopGroups.length === 0;
+  const isInitialLoading = checkoutQuery.isLoading;
+  const isError = checkoutQuery.isError;
+  const isEmpty = !isInitialLoading && !isError && data.shopGroups.length === 0;
 
   // ── Subplan C (2026-10-18) — error state ─────────────────────────────
   if (isError) {
@@ -392,31 +392,34 @@ export function CheckoutPageContent({
                 <CheckoutShopCard
                   key={group.storeId}
                   group={group}
+                  showNote={flags.buyerNote}
+                  onChangeVoucher={(g) => setVoucherStoreId(g.storeId)}
                   onChangeNote={handleChangeNote}
                 />
               ))}
 
-              <CheckoutVibeMartVoucherCard
-                appliedVoucher={
-                  appliedPlatformVoucher
-                    ? {
-                        ...appliedPlatformVoucher,
-                        shortDescription:
-                          appliedPlatformVoucher.label ?? "Voucher sàn",
-                        expiresAtLabel: "30/12/2026",
-                        status: "ACTIVE",
-                        discountLabel: formatVND(
-                          appliedPlatformVoucher.discountAmount ?? 0,
-                        ),
-                      }
-                    : null
-                }
-                onApply={handleApplyVoucherCode}
-                onRemove={handleRemoveVoucher}
-                onOpenPicker={() => setShowVoucherModal(true)}
-                errorMessage={voucherError ?? undefined}
-                onClearError={() => setVoucherError(null)}
-              />
+              {flags.platformVoucher && (
+                <CheckoutVibeMartVoucherCard
+                  appliedVoucher={
+                    appliedPlatformVoucher
+                      ? {
+                          ...appliedPlatformVoucher,
+                          shortDescription:
+                            appliedPlatformVoucher.shortDescription ??
+                            appliedPlatformVoucher.label,
+                          discountLabel: formatVND(
+                            appliedPlatformVoucher.discountAmount ?? 0,
+                          ),
+                        }
+                      : null
+                  }
+                  onApply={handleApplyVoucherCode}
+                  onRemove={handleRemoveVoucher}
+                  onOpenPicker={() => setShowVoucherModal(true)}
+                  errorMessage={voucherError ?? undefined}
+                  onClearError={() => setVoucherError(null)}
+                />
+              )}
 
               <CheckoutPaymentMethodCard
                 value={paymentMethod}
@@ -424,11 +427,15 @@ export function CheckoutPageContent({
                 disabled={applyVoucherMut.isPending}
               />
 
-              <CheckoutVibeCareBanner
-                enabled={vibecare}
-                onToggle={setVibecare}
-                pricePerOrder="15.000₫/đơn"
-              />
+              {vibeCareAvailable && (
+                <CheckoutVibeCareBanner
+                  enabled={vibecare}
+                  onToggle={setVibecare}
+                  pricePerOrder={t("vibeCare.pricePerOrder", {
+                    price: formatVND(data.vibeCareFeePerOrder),
+                  })}
+                />
+              )}
             </div>
 
             {/* ── Right column (sticky) ───────────────────────── */}
@@ -436,17 +443,14 @@ export function CheckoutPageContent({
               <div className="lg:sticky lg:top-[152px] flex flex-col gap-4">
                 <CheckoutOrderSummary
                   lines={summaryLines}
-                  grandTotal={formatVND(grandTotal)}
+                  grandTotal={formatVND(totals.grandTotal)}
                   paymentMethod={paymentMethod}
                   isSubmitting={submitMut.isPending}
-                  hasError={submitMut.isError}
                   canSubmit={canSubmit}
                   onSubmit={handleSubmit}
-                  vatNoticeText="Giá đã bao gồm VAT và thuế tiêu thụ đặc biệt (nếu có)."
-                  guaranteeText="Được bảo chứng bởi ZaloPay – PCI DSS cấp 1"
-                  termsText={
-                    "Bằng việc nhấn <strong>Đặt hàng ngay</strong>, bạn đồng ý với <a href='/terms' class='text-primary underline'>Điều khoản sử dụng</a> của Vibe Mart."
-                  }
+                  vatNoticeText={t("summary.vatNotice")}
+                  guaranteeText={t("summary.guarantee")}
+                  termsText={t.raw("summary.terms") as string}
                 />
 
                 <div className="bg-surface-container-low rounded-xl p-3 flex items-start gap-2 text-xs text-on-surface-variant">
@@ -480,7 +484,7 @@ export function CheckoutPageContent({
               {t("totalLabel", { defaultValue: "Tổng thanh toán" })}
             </span>
             <span className="text-lg font-bold text-primary tabular-nums">
-              {formatVND(grandTotal)}
+              {formatVND(totals.grandTotal)}
             </span>
           </div>
           <Button
@@ -492,11 +496,11 @@ export function CheckoutPageContent({
             {submitMut.isPending ? (
               <>
                 <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Đang đặt...</span>
+                <span>{t("summary.submitting")}</span>
               </>
             ) : (
               <>
-                <span>Đặt hàng ngay</span>
+                <span>{t("summary.submit")}</span>
                 <MaterialSymbol name="arrow_forward" size="base" />
               </>
             )}
@@ -517,15 +521,32 @@ export function CheckoutPageContent({
         onClose={() => setShowAddressModal(false)}
       />
 
+      {flags.platformVoucher && (
+        <VoucherPickerModal
+          open={showVoucherModal}
+          vouchers={availablePlatformVouchers}
+          appliedCode={appliedPlatformVoucher?.code ?? null}
+          title={t("modals.voucher.title")}
+          onSelect={(voucher) => {
+            handleApplyVoucherCode(voucher.code);
+            setShowVoucherModal(false);
+          }}
+          onClose={() => setShowVoucherModal(false)}
+        />
+      )}
+
       <VoucherPickerModal
-        open={showVoucherModal}
-        vouchers={availablePlatformVouchers}
-        appliedCode={appliedPlatformVoucher?.code ?? null}
+        open={voucherStoreId !== null}
+        vouchers={shopVouchersQuery.data ?? []}
+        loading={shopVouchersQuery.isLoading}
+        appliedCode={
+          voucherStoreId !== null ? (shopVouchers[voucherStoreId]?.code ?? null) : null
+        }
+        title={t("modals.voucher.shopTitle", { shop: voucherStore?.storeName ?? "" })}
         onSelect={(voucher) => {
-          handleApplyVoucherCode(voucher.code);
-          setShowVoucherModal(false);
+          if (voucherStoreId !== null) handleSelectShopVoucher(voucherStoreId, voucher);
         }}
-        onClose={() => setShowVoucherModal(false)}
+        onClose={() => setVoucherStoreId(null)}
       />
     </div>
   );

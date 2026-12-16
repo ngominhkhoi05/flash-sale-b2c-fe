@@ -19,10 +19,12 @@ import {
   getOrderForQr as getOrderForQrApi,
   submitOrder as submitOrderApi,
 } from "./api";
+import { confirmCodPayment } from "./payment.api";
 import type {
   Address,
   ApplyVoucherResponse,
   CheckoutData,
+  OrderSubmitResponse,
   QrOrderDetail,
   SubmitOrderRequest,
   Voucher,
@@ -65,10 +67,12 @@ export function useAddresses(enabled = true) {
 export function useAvailableVouchers(
   scope: "SHOP" | "PLATFORM",
   storeId?: number,
+  enabled = true,
 ) {
   return useQuery<Voucher[]>({
     queryKey: checkoutKeys.vouchers(scope, storeId),
     queryFn: () => getAvailableVouchersApi({ scope, storeId }),
+    enabled,
     staleTime: 60_000,
   });
 }
@@ -89,21 +93,59 @@ export function useApplyVoucherMutation() {
 }
 
 /**
- * useSubmitOrderMutation – đặt đơn. Caller truyền idempotencyKey để
- * chống double-click (rule §7 + §8 mục 3).
+ * Đơn đã tạo nhưng xác nhận COD thất bại (Batch D #5). Đơn tồn tại ở BE với
+ * trạng thái chờ thanh toán — caller hướng user tới danh sách đơn hàng.
+ */
+export class CodConfirmationError extends Error {
+  readonly orderCode: string;
+  readonly cause: unknown;
+
+  constructor(orderCode: string, cause: unknown) {
+    super(`COD confirmation failed for ${orderCode}`);
+    this.name = "CodConfirmationError";
+    this.orderCode = orderCode;
+    this.cause = cause;
+  }
+}
+
+/**
+ * BE `POST /orders/checkout` KHÔNG tự xác nhận COD (handoff 2026-12-16 BE-1)
+ * → gọi `POST /orders/{id}/payment/cod` cho đơn còn PENDING_PAYMENT.
+ * Đơn BE đã CONFIRMED (sau khi BE sửa) thì bỏ qua.
+ */
+async function confirmPendingCodOrders(res: OrderSubmitResponse) {
+  for (const order of res.orders) {
+    if (order.status !== "PENDING_PAYMENT") continue;
+    try {
+      await confirmCodPayment(order.id);
+    } catch (err) {
+      throw new CodConfirmationError(res.orderCode, err);
+    }
+  }
+}
+
+/**
+ * useSubmitOrderMutation – đặt đơn (+ xác nhận COD). Caller truyền
+ * idempotencyKey ổn định cho 1 lần checkout (rule §7 + §8 mục 3).
  */
 export function useSubmitOrderMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       payload,
       idempotencyKey,
     }: {
       payload: SubmitOrderRequest;
       idempotencyKey: string;
-    }) => submitOrderApi(payload, idempotencyKey),
-    onSuccess: () => {
-      // Sau khi đặt đơn, cart & checkout snapshot stale → invalidate.
+    }) => {
+      const res = await submitOrderApi(payload, idempotencyKey);
+      if (payload.paymentMethod === "COD") {
+        await confirmPendingCodOrders(res);
+      }
+      return res;
+    },
+    onSettled: () => {
+      // Đơn có thể đã tạo (kể cả khi xác nhận COD lỗi) → cart & snapshot stale.
       qc.invalidateQueries({ queryKey: ["cart"] });
       qc.invalidateQueries({ queryKey: checkoutKeys.all });
     },
