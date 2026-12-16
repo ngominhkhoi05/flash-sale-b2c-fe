@@ -51,6 +51,23 @@ import { CheckoutOrderSummary, CheckoutOrderSummaryLine } from "./CheckoutOrderS
 import { AddressPickerModal } from "./AddressPickerModal";
 import { VoucherPickerModal } from "./VoucherPickerModal";
 
+/** Trạng thái rỗng khi chưa có dữ liệu API (KHÔNG dùng mock khi đang tải/lỗi). */
+const EMPTY_CHECKOUT_DATA: CheckoutData = {
+  id: "",
+  userId: 0,
+  selectedAddress: null,
+  addresses: [],
+  shopGroups: [],
+  goodsSubtotal: 0,
+  shippingFee: 0,
+  totalDiscount: 0,
+  grandTotal: 0,
+  appliedPlatformVoucher: null,
+  paymentMethod: "ZALOPAY",
+  totalItems: 0,
+  totalOrders: 0,
+};
+
 interface CheckoutPageContentProps {
   /**
    * Nếu backend chưa sẵn sàng, cho phép dùng mock data để dev UI.
@@ -67,14 +84,15 @@ export function CheckoutPageContent({
 
   // ── Data fetching ──────────────────────────────────────────────
   const checkoutQuery = useCheckout(!useMockData);
+  // Mock chỉ khi bật useMockData; đang tải/lỗi KHÔNG dùng mock (Batch C-extra).
   const data: CheckoutData = useMockData
     ? mockCheckoutData
-    : (checkoutQuery.data ?? mockCheckoutData);
+    : (checkoutQuery.data ?? EMPTY_CHECKOUT_DATA);
 
   // ── Local UI state ─────────────────────────────────────────────
-  const [selectedAddress, setSelectedAddress] = useState<Address | null>(
-    data.selectedAddress,
-  );
+  // Địa chỉ user chọn trong picker; chưa chọn → địa chỉ mặc định từ API.
+  const [pickedAddress, setPickedAddress] = useState<Address | null>(null);
+  const selectedAddress: Address | null = pickedAddress ?? data.selectedAddress;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     data.paymentMethod,
   );
@@ -172,7 +190,7 @@ export function CheckoutPageContent({
   // ── Handlers ───────────────────────────────────────────────────
   const handleSelectAddress = (addr: Address) => {
     // Local-only: backend uses selectedAddress implicitly via addressId at submit time.
-    setSelectedAddress(addr);
+    setPickedAddress(addr);
   };
 
   const handleApplyVoucherCode = async (code: string) => {

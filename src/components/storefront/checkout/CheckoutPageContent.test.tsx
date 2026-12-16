@@ -121,6 +121,55 @@ describe("CheckoutPageContent (Subplan C 2026-10-18)", () => {
     expect(mockPush).toHaveBeenCalled();
   });
 
+  // Batch C-extra (2026-12-16): địa chỉ phải lấy từ API, không chốt mock lúc đang tải.
+  it("hiển thị địa chỉ từ API sau khi tải xong (không giữ địa chỉ mock)", () => {
+    const apiAddress = {
+      id: 99,
+      recipientName: "Lê Thị API",
+      phone: "0911000111",
+      street: "1 Đường API",
+      ward: "Phường 1",
+      district: "Quận 1",
+      city: "TP. Hồ Chí Minh",
+      isDefault: true,
+    };
+    mockUseCheckout.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <TestWrapper>
+          <CheckoutPageContent />
+        </TestWrapper>
+      </QueryClientProvider>,
+    );
+
+    mockUseCheckout.mockReturnValue({
+      data: {
+        ...mockCheckoutData,
+        selectedAddress: apiAddress,
+        addresses: [apiAddress],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <TestWrapper>
+          <CheckoutPageContent />
+        </TestWrapper>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText(/Lê Thị API/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nguyễn Văn An/)).not.toBeInTheDocument();
+  });
+
   it("render error state với retry button khi useCheckout lỗi", () => {
     const mockRefetch = vi.fn();
     mockUseCheckout.mockReturnValue({
