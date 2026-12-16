@@ -132,3 +132,51 @@ describe("SessionCookieBridge", () => {
     expect(getCookie(COOKIE_KEYS.ACCESS_TOKEN)).toBeNull();
   });
 });
+
+// Auth audit 2026-12-17 (ca 4b): access token hết hạn (vd sau 1 giờ không dùng)
+// nhưng refresh token còn hạn → proxy/Server Component đọc cookie hết hạn và đá
+// về /login. Bridge phải chủ động refresh khi mount để cookie có token mới.
+describe("SessionCookieBridge – refresh chủ động khi token hết hạn", () => {
+  it("token hết hạn + có refresh token → gọi refresh-token và cập nhật cookie", async () => {
+    const expired = makeFakeJwt(Math.floor(Date.now() / 1000) - 60);
+    const fresh = makeFakeJwt(Math.floor(Date.now() / 1000) + 3600);
+    window.localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, expired);
+    window.localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, "rt-1");
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ data: { accessToken: fresh, refreshToken: "rt-2" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<SessionCookieBridge />);
+
+    await vi.waitFor(() => expect(getCookie(COOKIE_KEYS.ACCESS_TOKEN)).toBe(fresh));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String((fetchMock.mock.calls[0] as unknown[] | undefined)?.[0])).toContain("/auth/refresh-token");
+  });
+
+  it("token còn hạn → KHÔNG gọi refresh", () => {
+    const valid = makeFakeJwt(Math.floor(Date.now() / 1000) + 3600);
+    window.localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, valid);
+    window.localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, "rt-1");
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<SessionCookieBridge />);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("token hết hạn nhưng KHÔNG có refresh token → không gọi refresh", () => {
+    window.localStorage.setItem(
+      STORAGE_KEYS.ACCESS_TOKEN,
+      makeFakeJwt(Math.floor(Date.now() / 1000) - 60),
+    );
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<SessionCookieBridge />);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

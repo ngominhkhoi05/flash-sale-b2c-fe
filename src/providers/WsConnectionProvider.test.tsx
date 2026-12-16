@@ -298,3 +298,32 @@ describe("WsConnectionProvider – exponential backoff theo BE guide §3.4", () 
     });
   });
 });
+// Auth audit 2026-12-17 (ca 9): đăng nhập/đăng xuất phía client (không reload)
+// → WS phải kết nối lại để handshake dùng token mới (nhận /user/queue/**).
+describe("WsConnectionProvider – kết nối lại khi user đăng nhập/đăng xuất", () => {
+  it("user trong auth store đổi → teardown + tạo client mới", async () => {
+    const { createFlashSaleStompClient } = await import("@/lib/stomp");
+    const { useAuthStore } = await import("@/stores/auth.store");
+    const { useWs, WsConnectionProvider } = await import("./WsConnectionProvider");
+    act(() => useAuthStore.getState().setUser(null));
+
+    renderHook(() => useWs(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <WsConnectionProvider>{children}</WsConnectionProvider>
+      ),
+    });
+    expect(createFlashSaleStompClient).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useAuthStore.getState().setUser({ id: "1", email: "buyer@test.local", role: "BUYER" });
+    });
+    expect(mockDeactivate).toHaveBeenCalled();
+    expect(createFlashSaleStompClient).toHaveBeenCalledTimes(2);
+
+    // Cùng user (vd store rehydrate lại) → không kết nối lại thừa
+    act(() => {
+      useAuthStore.getState().setUser({ id: "1", email: "buyer@test.local", role: "BUYER" });
+    });
+    expect(createFlashSaleStompClient).toHaveBeenCalledTimes(2);
+  });
+});

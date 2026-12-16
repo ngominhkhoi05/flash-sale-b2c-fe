@@ -64,7 +64,7 @@ export function GoogleCallbackClient() {
       const returnTo =
         window.sessionStorage.getItem(SESSION_STORAGE_POST_LOGIN_KEY) || "/";
       window.sessionStorage.removeItem(SESSION_STORAGE_POST_LOGIN_KEY);
-      router.replace(returnTo);
+      router.replace(sanitizeRedirectPath(returnTo));
       return;
     }
 

@@ -17,6 +17,7 @@ import {
 } from "@/lib/stomp";
 import { getAccessToken } from "@/lib/api";
 import { WS_RECONNECT_BACKOFF_MS } from "@/lib/constants";
+import { useAuthStore } from "@/stores/auth.store";
 
 /**
  * WsConnectionProvider – mount STOMP duy nhất cho toàn app.
@@ -168,6 +169,18 @@ export function WsConnectionProvider({ children }: { children: ReactNode }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // intentional: chỉ mount/unmount, không depend vào callback
+
+  // Đăng nhập/đăng xuất phía client (không reload trang) → handshake cũ mang
+  // principal cũ (hoặc ẩn danh) → kết nối lại để BE gắn đúng user cho
+  // /user/queue/**. Chỉ khi user thực sự đổi.
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const connectedUserRef = useRef(userId);
+  useEffect(() => {
+    if (connectedUserRef.current === userId) return;
+    connectedUserRef.current = userId;
+    reconnectAttemptRef.current = 0;
+    connect();
+  }, [userId, connect]);
 
   const ensureClient = useCallback(() => {
     if (!connRef.current) {
