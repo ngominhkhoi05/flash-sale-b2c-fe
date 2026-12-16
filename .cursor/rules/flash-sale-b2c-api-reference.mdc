@@ -17,13 +17,15 @@ alwaysApply: false
 > - **`docs/api-document.md`** (1.358 dòng) — **TÀI LIỆU GỐC**, tổng hợp tất cả REST API + WebSocket.
 > - **`docs/api-reference.md`** (791 dòng) — **TÁCH CHI TIẾT TỪNG MODULE** (line 5 tự tham chiếu gốc).
 >
-> **Cấm** tra cứu endpoint ở file `.mdc` này. Đọc `docs/api-document.md` hoặc Swagger UI: `http://180.93.137.28/swagger-ui/index.html#/`.
+> **Cấm** tra cứu endpoint ở file `.mdc` này. Đọc `docs/api-document.md` hoặc Swagger UI: `https://vibe-mart-utc2.canluaz.io.vn/swagger-ui/index.html#/` (spec: `/v3/api-docs`).
+>
+> - **`docs/api-research/openapi-index.md`** — **INDEX AUTO-GEN từ OpenAPI live** (169 ops, 39 tags, 236 schemas; 2026-12-16). Tra nhanh method/path/params/body/response schema. Spec đầy đủ: `docs/api-research/swagger.json`. Mới hơn 2 file docs trên — khi lệch, tin index/spec.
 
 ## Cách dùng
 
 | Cần biết | Đọc ở đâu |
 |---|---|
-| Endpoint path + method | `docs/api-document.md` mục tương ứng |
+| Endpoint path + method | `docs/api-research/openapi-index.md` (nhanh, mới nhất) → `docs/api-document.md` |
 | Request body schema | `docs/api-document.md` (request schema) |
 | Response shape + field types | `docs/api-document.md` |
 | Error codes | `docs/api-document.md` |
