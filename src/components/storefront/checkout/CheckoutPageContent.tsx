@@ -22,7 +22,6 @@ import { useTranslations } from "next-intl";
 import { v4 as uuidv4 } from "uuid";
 import { ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
-import Decimal from "decimal.js";
 
 import { Button } from "@/components/ui/button";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
@@ -171,9 +170,7 @@ export function CheckoutPageContent() {
       // BE-2: voucher sàn tính trên tổng sau voucher shop (handoff 2026-12-16).
       const res = await applyVoucherMut.mutateAsync({
         voucherCode: match.code,
-        orderAmount: new Decimal(totals.subtotal)
-          .minus(totals.shopVoucherDiscount)
-          .toNumber(),
+        orderAmount: totals.platformVoucherBase,
       });
       if (res.applied) {
         setAppliedPlatformVoucher({ ...match, discountAmount: res.discountAmount });

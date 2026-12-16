@@ -27,6 +27,7 @@ describe("computeCheckoutTotals", () => {
       shopVoucherDiscount: 50_000,
       platformVoucherDiscount: 0,
       vibeCareFee: 0,
+      platformVoucherBase: 1_550_000,
       grandTotal: 1_550_000,
     });
   });
@@ -55,5 +56,27 @@ describe("computeCheckoutTotals", () => {
       shopGroups: [group(0.1), group(0.2)],
     });
     expect(totals.subtotal).toBe(0.3);
+  });
+
+  // BE 2026-12-17 (handoff BE-2/BE-5): base_i = max(0, subtotal_i − voucherShop_i);
+  // voucher KHÔNG giảm phí ship / VibeCare.
+  it("voucher shop lớn hơn tiền hàng không trừ vào phí ship (chặn theo từng đơn)", () => {
+    const totals = computeCheckoutTotals({
+      shopGroups: [group(20_000, 30_000, 50_000), group(100_000, 30_000)],
+    });
+
+    expect(totals.platformVoucherBase).toBe(100_000);
+    // đơn 1: 0 + 30.000; đơn 2: 100.000 + 30.000
+    expect(totals.grandTotal).toBe(160_000);
+  });
+
+  it("voucher sàn không trừ vào phí ship và VibeCare", () => {
+    const totals = computeCheckoutTotals({
+      shopGroups: [group(50_000, 30_000)],
+      platformVoucherDiscount: 80_000,
+      vibeCareFeePerOrder: 15_000,
+    });
+
+    expect(totals.grandTotal).toBe(45_000);
   });
 });
