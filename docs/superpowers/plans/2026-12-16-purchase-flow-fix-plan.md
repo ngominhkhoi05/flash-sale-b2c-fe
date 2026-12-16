@@ -103,6 +103,7 @@
 > Tiền: dùng `decimal.js` cho phép cộng/trừ tổng (rule AGENTS "Tiền"), không `Number` + float.
 
 > **Batch D — quyết định user 2026-12-16/17:** BE được hỏi qua source `flash-sale-b2c-UTC2` + spec live (Q1, Q2 mục 4). Lập yêu cầu BE `docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md` (BE-1..BE-5). FE "đợi sẵn": #5 FE gọi `/payment/cod` cho đơn còn `PENDING_PAYMENT` (tự bỏ qua khi BE đã `CONFIRMED`); #6/#7/#25 ẩn sau cờ `NEXT_PUBLIC_CHECKOUT_{PLATFORM_VOUCHER,VIBECARE,BUYER_NOTE}` (mặc định `false`, không cộng/trừ vào tổng). `/checkout` bỏ hẳn mock (`useMockData`, voucher mock). **Thứ tự:** user cho làm D trước E (E vẫn ⬜) → chưa merge `origin/dev`.
+> **BE phản hồi 2026-12-17** (`docs/handoffs/2026-12-17-be-response-checkout-contract.md`, đã code, CHƯA deploy): BE-1..4 làm đúng đề xuất; BE-5 **có phí ship** (30.000₫/đơn, miễn phí khi subtotal shop ≥ 300.000₫ — config BE, FE chỉ hiển thị số BE trả). FE chỉnh `totals.ts` chặn không âm theo từng đơn (voucher không trừ phí ship/VibeCare) + i18n mã lỗi mới. Cờ `.env` chỉ bật khi BE báo đã deploy (local đang bật để test BE local).
 
 ### Batch E — Trang QR + Success
 
@@ -142,8 +143,8 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 |---|---|---|---|
 | Q1 | `POST /orders/checkout` với `paymentMethod=COD` có tự chuyển đơn sang `CONFIRMED` không, hay FE phải gọi `POST /orders/{id}/payment/cod`? | D#5 | ✅ (source BE + spec live 2026-12-16) **Không** — `createOrders` để `PENDING_PAYMENT` + TTL 300s; chỉ `confirmCodPayment` chuyển `CONFIRMED` → FE phải gọi `/payment/cod` từng đơn. Đã đề xuất BE tự confirm (handoff BE-1). |
 | Q2 | Voucher sàn gửi ở đâu trong `CreateOrderRequest`? (hiện chỉ có `storeOrders[].voucherCode`) | D#6 | ✅ (source BE + spec live) Không có field riêng; chỉ qua `storeOrders[].voucherCode` (1 mã/đơn shop, tính trên subtotal 1 shop, gửi nhiều shop bị trừ lượt N lần). Đã đề xuất `platformVoucherCode` (handoff BE-2); FE ẩn sau cờ. |
-| Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ⬜ |
-| Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ⬜ |
+| Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ✅ (BE 2026-12-17, `docs/handoffs/2026-12-17-be-response-checkout-contract.md`) Checkout ZALOPAY tạo phiên cho **từng** đơn; `/qr` (CSV) trả QR của **đơn đầu**, chỉ tự tạo phiên khi đơn đầu chưa có payment; `amount` = **tổng** các đơn → giỏ nhiều shop có thể lệch (BE sửa đợt sau, gộp theo `checkoutCode`). Tạm thời FE cảnh báo / thanh toán lần lượt từng đơn. |
+| Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ✅ (BE 2026-12-17) **Không** — chỉ 1 mã (`findByOrderCode`). Giỏ nhiều shop → FE lặp từng mã. |
 | Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ➖ Không cần cho C#4: Batch C bỏ hẳn PATCH, COD dùng `POST /orders/{id}/payment/cod` (spec live). Câu hỏi vẫn mở nếu nơi khác dùng PATCH. |
 | Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ✅ Voucher (live 2026-12-16, phiên đăng nhập): `discountType` ∈ `FIXED` \| `FIXED_AMOUNT` \| `PERCENT` (PERCENT thang 0–100); `status` thấy `ACTIVE`; voucher quá `endTime` vẫn `ACTIVE`. ✅ `slotStatus` (Batch B, live `GET /flash-sales/slots` + source BE): `UPCOMING` \| `ACTIVE` \| `ENDED` — KHÔNG có `ONGOING` |
 
