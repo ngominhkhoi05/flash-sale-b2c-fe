@@ -150,6 +150,18 @@ describe("QrPaymentPageContent — #8 no mock fallback", () => {
     expect(screen.queryByTestId("qr-image")).not.toBeInTheDocument();
   });
 
+  it("keeps ErrorState and stops polling when order code is unknown (404)", async () => {
+    mockGetConfirmOrders.mockRejectedValue(new Error("404 ORDER_NOT_FOUND"));
+    renderPage("FAKE-000");
+    expect(await screen.findByText(qrT.loadErrorTitle)).toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByText(qrT.loadErrorTitle)).toBeInTheDocument();
+    expect(screen.queryByTestId("qr-loading")).not.toBeInTheDocument();
+    expect(mockGetConfirmOrders).toHaveBeenCalledTimes(1);
+  });
+
   it("renders QR from backend for the pending order", async () => {
     renderPage("FS-A");
     const img = (await screen.findByTestId("qr-image")) as HTMLImageElement;

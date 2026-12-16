@@ -49,10 +49,13 @@ function stateOf(data: ConfirmOrdersData | undefined) {
   return resolveQrPaymentState(data.orders, Date.now() + data.serverOffsetMs);
 }
 
-/** Polling tiếp khi còn chờ thanh toán; dừng khi terminal / hết hạn. */
+/**
+ * Polling tiếp khi còn chờ thanh toán; dừng khi terminal / hết hạn.
+ * Chưa có data (lần tải đầu lỗi, vd 404) → không polling: TanStack v5 đặt lại
+ * status về `pending` mỗi lần refetch khi chưa có data → kẹt skeleton.
+ */
 function pollInterval(data: ConfirmOrdersData | undefined): number | false {
-  const state = stateOf(data);
-  return state === null || state.kind === "pending" ? QR_STATUS_POLL_MS : false;
+  return stateOf(data)?.kind === "pending" ? QR_STATUS_POLL_MS : false;
 }
 
 function PageShell({ children }: { children: ReactNode }) {
