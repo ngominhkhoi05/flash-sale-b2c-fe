@@ -84,30 +84,22 @@ describe('SocialLoginButtons', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it('calls toast.error when Facebook button clicked', async () => {
+  it('disables Facebook and GitHub buttons (opacity-50, cannot click)', async () => {
     const user = userEvent.setup();
     render(
       <TestWrapper>
         <SocialLoginButtons />
       </TestWrapper>,
     );
-    await user.click(
-      screen.getByRole('button', { name: /Đăng nhập bằng Facebook/i }),
-    );
-    expect(toastError).toHaveBeenCalledWith('Chức năng đang phát triển');
-  });
-
-  it('calls toast.error when GitHub button clicked', async () => {
-    const user = userEvent.setup();
-    render(
-      <TestWrapper>
-        <SocialLoginButtons />
-      </TestWrapper>,
-    );
-    await user.click(
-      screen.getByRole('button', { name: /Đăng nhập bằng GitHub/i }),
-    );
-    expect(toastError).toHaveBeenCalledWith('Chức năng đang phát triển');
+    const fbBtn = screen.getByRole('button', { name: /Đăng nhập bằng Facebook/i });
+    const ghBtn = screen.getByRole('button', { name: /Đăng nhập bằng GitHub/i });
+    expect(fbBtn).toBeDisabled();
+    expect(ghBtn).toBeDisabled();
+    expect(fbBtn.className).toContain('opacity-50');
+    expect(ghBtn.className).toContain('opacity-50');
+    await user.click(fbBtn);
+    await user.click(ghBtn);
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('chấp nhận onGoogleSuccess callback prop (type: (state: string) => void)', () => {

@@ -33,19 +33,22 @@ describe("ProductVouchers", () => {
     expect(screen.getByText("Giảm 5% tối đa 30K")).toBeInTheDocument();
   });
 
-  it("renders a 'Lưu' button for each voucher (initial state)", () => {
+  it("renders disabled 'Lưu' button for each voucher with opacity-50", () => {
     renderWithIntl(<ProductVouchers vouchers={MOCK_VOUCHERS} />);
     const saveButtons = screen.getAllByRole("button", { name: /^Lưu$/ });
     expect(saveButtons).toHaveLength(2);
+    for (const btn of saveButtons) {
+      expect(btn).toBeDisabled();
+      expect(btn.className).toContain("opacity-50");
+    }
   });
 
-  it("toggles button text to 'Đã Lưu' on click and applies saved styling", async () => {
+  it("does not toggle to 'Đã Lưu' on click when disabled", async () => {
     const user = userEvent.setup({ writeToClipboard: false });
     renderWithIntl(<ProductVouchers vouchers={MOCK_VOUCHERS} />);
     const saveBtn = screen.getAllByRole("button", { name: /^Lưu$/ })[0];
     await user.click(saveBtn);
-    const savedBtn = screen.getByRole("button", { name: /Đã Lưu/ });
-    expect(savedBtn).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Đã Lưu/ })).not.toBeInTheDocument();
   });
 });
 

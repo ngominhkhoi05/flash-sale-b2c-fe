@@ -102,12 +102,12 @@ describe("ExpiredModule", () => {
     expect(link.textContent).toContain("2 sản phẩm");
   });
 
-  it("renders help footer với CSKH link", () => {
+  it("renders help footer with disabled CSKH link", () => {
     render(<ExpiredModule order={sampleOrder} />);
     expect(screen.getByText("Cần trợ giúp đơn hàng?")).toBeInTheDocument();
-    expect(
-      screen.getByText("Liên hệ bộ phận CSKH 24/7"),
-    ).toBeInTheDocument();
+    const cskh = screen.getByText("Liên hệ bộ phận CSKH 24/7").closest("[aria-disabled='true']");
+    expect(cskh).toBeInTheDocument();
+    expect(cskh?.className).toContain("opacity-50");
   });
 
   it("handles singular order count (1 đơn) in subtitle", () => {

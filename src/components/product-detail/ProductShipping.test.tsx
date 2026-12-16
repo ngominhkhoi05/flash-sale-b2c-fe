@@ -35,10 +35,11 @@ describe("ProductShipping", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders 'Đổi địa chỉ' link (primary color)", () => {
+  it("renders disabled 'Đổi địa chỉ' button with opacity-50", () => {
     renderWithIntl(<ProductShipping shipping={MOCK_SHIPPING} />);
     const changeLink = screen.getByRole("button", { name: /Đổi địa chỉ/ });
-    expect(changeLink).toBeInTheDocument();
+    expect(changeLink).toBeDisabled();
+    expect(changeLink.className).toContain("opacity-50");
   });
 
   it("renders estimated delivery row with time + schedule icon", () => {

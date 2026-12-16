@@ -40,12 +40,13 @@ export function AuthFooter() {
           <span className="text-outline-variant" aria-hidden>
             •
           </span>
-          <Link
-            href={ROUTES.CONTACT}
-            className="hover:text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="opacity-50 cursor-not-allowed pointer-events-none select-none rounded"
           >
             {t("contact")}
-          </Link>
+          </span>
         </nav>
       </div>
     </footer>

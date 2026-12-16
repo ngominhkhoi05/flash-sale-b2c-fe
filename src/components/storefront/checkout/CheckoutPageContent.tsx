@@ -375,6 +375,7 @@ export function CheckoutPageContent({
                   key={group.storeId}
                   group={group}
                   onChangeNote={handleChangeNote}
+                  noteDisabled
                 />
               ))}
 
@@ -408,6 +409,7 @@ export function CheckoutPageContent({
 
               <CheckoutVibeCareBanner
                 enabled={vibecare}
+                disabled
                 onToggle={setVibecare}
                 pricePerOrder="15.000₫/đơn"
               />

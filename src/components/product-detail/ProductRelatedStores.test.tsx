@@ -103,9 +103,12 @@ describe("ProductRelatedStores", () => {
     expect(hrefs).toContain("/products/3");
   });
 
-  test("renders see all link", () => {
+  test("renders disabled see all element", () => {
     renderWithIntl(<ProductRelatedStores products={MOCK_RELATED} />);
-    expect(screen.getByRole("link", { name: /xem hết/i })).toBeInTheDocument();
+    const seeAll = screen.getByText(/xem hết/i).closest("[aria-disabled='true']");
+    expect(seeAll).toBeInTheDocument();
+    expect(seeAll?.className).toContain("opacity-50");
+    expect(seeAll?.className).toContain("pointer-events-none");
   });
 
   test("renders empty state when products=[]", () => {

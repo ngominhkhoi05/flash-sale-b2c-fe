@@ -109,10 +109,13 @@ export function SocialLoginButtons({
           <button
             key={p.id}
             type="button"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
             onClick={() => handleStubClick(p.id)}
             aria-label={tSocial(p.labelKey)}
             data-testid={`social-${p.id}`}
-            className="flex h-10 items-center justify-center rounded-lg bg-surface-container-lowest shadow-sm transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-10 items-center justify-center rounded-lg bg-surface-container-lowest shadow-sm opacity-50 cursor-not-allowed pointer-events-none"
             style={{ boxShadow: 'inset 0 0 0 1px #bfc7d2' }}
           >
             {p.icon}

@@ -108,9 +108,10 @@ export function NotFoundPage() {
               </div>
               <div className="flex items-center justify-center gap-4 text-body-sm text-on-surface-variant">
                 <span>{t("supportPrompt")}</span>
-                <a
-                  className="inline-flex items-center gap-1 text-primary text-label-md hover:underline"
-                  href="#support"
+                <span
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="inline-flex items-center gap-1 text-primary text-label-md opacity-50 cursor-not-allowed pointer-events-none select-none"
                 >
                   <MaterialSymbol
                     name="support_agent"
@@ -118,11 +119,12 @@ export function NotFoundPage() {
                     className="text-primary"
                   />
                   <span>{t("supportLink")}</span>
-                </a>
+                </span>
                 <span className="w-1 h-1 rounded-full bg-outline-variant" />
-                <a
-                  className="inline-flex items-center gap-1 text-primary text-label-md hover:underline"
-                  href="#search"
+                <span
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="inline-flex items-center gap-1 text-primary text-label-md opacity-50 cursor-not-allowed pointer-events-none select-none"
                 >
                   <MaterialSymbol
                     name="manage_search"
@@ -130,7 +132,7 @@ export function NotFoundPage() {
                     className="text-primary"
                   />
                   <span>{t("searchLink")}</span>
-                </a>
+                </span>
               </div>
             </div>
           </div>

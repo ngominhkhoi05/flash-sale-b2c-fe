@@ -98,8 +98,11 @@ export function LinkedAccountsTab() {
                   </span>
                   <button
                     type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Tính năng sắp ra mắt"
                     onClick={() => toast.info("Không thể hủy liên kết phương thức đăng nhập chính")}
-                    className="text-xs text-on-surface-variant hover:text-error hover:underline px-2 py-1"
+                    className="text-xs text-on-surface-variant px-2 py-1 opacity-50 cursor-not-allowed pointer-events-none"
                   >
                     Hủy
                   </button>
@@ -107,8 +110,11 @@ export function LinkedAccountsTab() {
               ) : (
                 <button
                   type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
                   onClick={() => handleLink(acc.provider)}
-                  className="px-4 py-2 rounded-xl border border-outline-variant text-xs font-bold text-on-surface hover:bg-surface-container-low transition-colors"
+                  className="px-4 py-2 rounded-xl border border-outline-variant text-xs font-bold text-on-surface opacity-50 cursor-not-allowed pointer-events-none"
                 >
                   Liên kết
                 </button>

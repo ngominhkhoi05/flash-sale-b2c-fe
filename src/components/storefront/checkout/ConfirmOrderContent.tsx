@@ -407,22 +407,21 @@ export function ConfirmOrderContent({ orderCode }: ConfirmOrderContentProps) {
 
               <button
                 type="button"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
                 onClick={() => setPaymentMethod("CREDIT_CARD")}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
-                  paymentMethod === "CREDIT_CARD"
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-outline-variant/40 hover:bg-surface-container-low/50"
-                }`}
+                className="p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 border-outline-variant/40 opacity-50 cursor-not-allowed pointer-events-none"
               >
                 <MaterialSymbol
                   name="credit_card"
                   size="[22px]"
-                  className={paymentMethod === "CREDIT_CARD" ? "text-primary" : "text-on-surface-variant"}
+                  className="text-on-surface-variant"
                 />
                 <div>
                   <p className="text-sm font-bold text-on-surface">Thẻ Tín dụng / Ghi nợ</p>
                   <p className="text-xs text-on-surface-variant mt-0.5">
-                    Visa, Mastercard, JCB
+                    Visa, Mastercard, JCB (Sắp ra mắt)
                   </p>
                 </div>
               </button>

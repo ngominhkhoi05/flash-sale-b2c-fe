@@ -228,4 +228,17 @@ describe("OrderDetailClient — success state", () => {
     render(<OrderDetailClient orderId={ORDER_ID} />);
     expect(screen.getAllByText(new RegExp(ORDER_CODE)).length).toBeGreaterThan(0);
   });
+
+  it("disables Liên hệ shop, Đánh giá, Mua lại buttons when order is COMPLETED", () => {
+    mockUseOrderById.mockReturnValue({
+      data: { ...mockOrder, status: "COMPLETED", paymentStatus: "PAID" },
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+    render(<OrderDetailClient orderId={ORDER_ID} />);
+    expect(screen.getByRole("button", { name: /Liên hệ shop/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Đánh giá/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Mua lại/i })).toBeDisabled();
+  });
 });

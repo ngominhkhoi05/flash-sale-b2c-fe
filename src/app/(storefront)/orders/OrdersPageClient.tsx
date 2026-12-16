@@ -253,7 +253,11 @@ function OrdersContent() {
               </button>
             </div>
             <div className="w-full md:w-auto flex items-center gap-2">
-              <div className="flex items-center gap-1 bg-surface-container-low px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface flex-shrink-0">
+              <div
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
+                className="flex items-center gap-1 bg-surface-container-low px-3 py-2 rounded-lg font-body-sm text-body-sm text-on-surface flex-shrink-0 opacity-50 cursor-not-allowed pointer-events-none select-none"
+              >
                 <MaterialSymbol name="calendar_today" size="[18px]" className="text-outline" />
                 <span>{t('timeFilter')}</span>
                 <MaterialSymbol name="arrow_drop_down" size="[16px]" />
@@ -279,9 +283,7 @@ function OrdersContent() {
               skeletonCount={3}
               onCancel={(id) => cancelOrder.mutate({ orderId: id })}
               onPayNow={(id) => router.push(`${ROUTES.ORDERS}/${id}`)}
-              onReview={(id) => setReviewingOrderId(id)}
               onTrackOrder={(id) => router.push(`${ROUTES.ORDERS}/${id}`)}
-              onViewShop={() => router.push(ROUTES.HOME)}
               emptyState={
                 <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-sm text-center">
                   <MaterialSymbol name="shopping_bag" size="[40px]" className="text-on-surface-variant mx-auto" />

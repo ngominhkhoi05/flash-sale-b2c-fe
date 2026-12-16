@@ -66,12 +66,13 @@ export function ProductBestSellers({
             {t("hot")}
           </span>
         </h3>
-        <Link
-          href="#"
-          className="text-label-sm font-semibold text-primary hover:underline"
+        <span
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
+          className="text-label-sm font-semibold text-primary opacity-50 cursor-not-allowed pointer-events-none select-none"
         >
           {t("seeAll")}
-        </Link>
+        </span>
       </div>
 
       {list.length === 0 ? (

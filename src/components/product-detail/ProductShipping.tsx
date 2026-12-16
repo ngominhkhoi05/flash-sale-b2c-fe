@@ -61,7 +61,10 @@ export function ProductShipping({ shipping, className }: ProductShippingProps) {
           </span>
           <button
             type="button"
-            className="font-label-sm font-semibold text-primary hover:underline ml-1"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="font-label-sm font-semibold text-primary ml-1 opacity-50 cursor-not-allowed pointer-events-none"
           >
             {t("changeAddress")}
           </button>

@@ -119,11 +119,17 @@ export function SearchMallBanner({ mall, className }: SearchMallBannerProps) {
 
       {/* CTA */}
       <div className="flex shrink-0 items-center justify-end">
-        <Button asChild variant="secondary" size="sm">
-          <Link href={`/shops/${mall.storeId}`}>
-            {t("viewStore")}
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
+          className="opacity-50 cursor-not-allowed pointer-events-none"
+        >
+          {t("viewStore")}
+          <ArrowRight className="h-4 w-4" aria-hidden />
         </Button>
       </div>
     </section>

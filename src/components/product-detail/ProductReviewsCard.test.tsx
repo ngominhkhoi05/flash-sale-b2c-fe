@@ -83,12 +83,15 @@ describe("ProductReviewsCard", () => {
     expect(screen.getByTestId("product-reviews-card")).toBeInTheDocument();
   });
 
-  test("renders filter chips", () => {
+  test("renders disabled filter chips with opacity-50", () => {
     renderWithIntl(<ProductReviewsCard {...defaultProps} />);
-    // "Tất cả" filter should be active by default
-    expect(screen.getByRole("button", { name: /tất cả/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /5 sao/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /có hình ảnh/i })).toBeInTheDocument();
+    const allChip = screen.getByRole("button", { name: /tất cả/i });
+    const fiveStar = screen.getByRole("button", { name: /5 sao/i });
+    const mediaChip = screen.getByRole("button", { name: /có hình ảnh/i });
+    expect(allChip).toBeDisabled();
+    expect(fiveStar).toBeDisabled();
+    expect(mediaChip).toBeDisabled();
+    expect(fiveStar.className).toContain("opacity-50");
   });
 
   test("renders reviews list", () => {
@@ -116,13 +119,14 @@ describe("ProductReviewsCard", () => {
     expect(thumbnails.length).toBeGreaterThan(0);
   });
 
-  test("renders pagination controls", () => {
+  test("renders disabled pagination controls", () => {
     renderWithIntl(<ProductReviewsCard {...defaultProps} />);
     // Should have prev/next navigation
     const prevBtn = screen.getByRole("button", { name: /trước/i });
     const nextBtn = screen.getByRole("button", { name: /sau/i });
-    expect(prevBtn).toBeInTheDocument();
-    expect(nextBtn).toBeInTheDocument();
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeDisabled();
+    expect(prevBtn.className).toContain("opacity-50");
   });
 
   test("renders section heading", () => {

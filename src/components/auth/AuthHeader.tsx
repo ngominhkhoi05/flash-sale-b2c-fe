@@ -47,12 +47,13 @@ export function AuthHeader() {
         </div>
 
         <nav className="flex items-center gap-4 text-sm">
-          <Link
-            href={ROUTES.HELP}
-            className="rounded-md px-2 py-1 text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="rounded-md px-2 py-1 text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none select-none"
           >
             {t("navHelp")}
-          </Link>
+          </span>
           <Link
             href={ROUTES.HOME}
             className="rounded-md px-2 py-1 text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"

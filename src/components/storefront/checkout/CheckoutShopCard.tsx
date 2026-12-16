@@ -18,6 +18,7 @@ interface CheckoutShopCardProps {
   group: CheckoutShopGroup;
   onChangeVoucher?: (group: CheckoutShopGroup) => void;
   onChangeNote?: (storeId: number, note: string) => void;
+  noteDisabled?: boolean;
 }
 
 const BADGE_LABEL: Record<string, string> = {
@@ -29,6 +30,7 @@ export function CheckoutShopCard({
   group,
   onChangeVoucher,
   onChangeNote,
+  noteDisabled = false,
 }: CheckoutShopCardProps) {
   const [note, setNote] = useState(group.buyerNote ?? "");
 
@@ -109,11 +111,19 @@ export function CheckoutShopCard({
       <div>
         <input
           value={note}
+          disabled={noteDisabled}
+          aria-disabled={noteDisabled || undefined}
+          title={noteDisabled ? "Tính năng sắp ra mắt" : undefined}
           onChange={(e) => setNote(e.target.value)}
           onBlur={handleNoteBlur}
           placeholder="Lời nhắn cho shop (ví dụ: giao giờ hành chính, gọi trước khi giao)..."
           type="text"
-          className="w-full h-10 px-4 rounded-lg bg-white text-on-surface placeholder:text-outline-variant text-sm border border-slate-200 shadow-xs focus:outline-none focus:ring-2 focus:ring-primary"
+          className={cn(
+            "w-full h-10 px-4 rounded-lg text-on-surface placeholder:text-outline-variant text-sm border border-slate-200 shadow-xs focus:outline-none focus:ring-2 focus:ring-primary",
+            noteDisabled
+              ? "bg-surface-container opacity-50 cursor-not-allowed"
+              : "bg-white",
+          )}
           aria-label={`Lời nhắn cho ${group.storeName}`}
           data-testid={`buyer-note-${group.storeId}`}
         />

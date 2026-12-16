@@ -333,13 +333,14 @@ export function FailedModule({ order, onSelectCod }: FailedModuleProps) {
           className="mt-space-lg flex items-center justify-center gap-4 text-center"
           data-testid="failed-support"
         >
-          <a
-            href="#"
-            className="font-label-md text-primary hover:underline flex items-center gap-1"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="font-label-md text-primary opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1"
           >
             <MaterialSymbol name="help" size="base" />
             <span>{t("supportGuide")}</span>
-          </a>
+          </span>
           <span className="text-outline-variant text-xs">•</span>
           <a
             href="tel:19008888"
