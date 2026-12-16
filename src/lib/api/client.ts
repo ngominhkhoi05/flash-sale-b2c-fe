@@ -226,24 +226,47 @@ function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-let isRefreshing = false;
-let refreshSubscribers: Array<(token: string | null) => void> = [];
+/**
+ * Sự kiện phát trên `window` khi phiên đăng nhập hết hiệu lực (có refresh
+ * token nhưng refresh thất bại). `lib/` không được import `stores/`
+ * (layer-convention) nên việc reset auth store + chuyển /login do
+ * `providers/SessionExpiryListener` đảm nhận.
+ */
+export const SESSION_EXPIRED_EVENT = "fs:session-expired";
 
-function subscribeTokenRefresh(cb: (token: string | null) => void) {
-  refreshSubscribers.push(cb);
-}
-
-function onRefreshed(token: string | null) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
-}
+/** Refresh đang chạy – mọi nơi gọi cùng lúc dùng chung 1 promise (single-flight). */
+let refreshInFlight: Promise<string | null> | null = null;
 
 /**
  * requestNewAccessToken – gọi POST /api/v1/auth/refresh-token
- * Cập nhật access_token và refresh_token mới vào localStorage.
+ * Cập nhật access_token và refresh_token mới vào localStorage (+ cookie).
  * Trả về access token mới hoặc null nếu thất bại.
+ *
+ * Single-flight: apiFetch, SessionCookieBridge, trang /login có thể gọi cùng
+ * lúc → chỉ 1 request, tránh dùng một refresh token 2 lần (BE xoay vòng).
  */
-export async function requestNewAccessToken(): Promise<string | null> {
+export function requestNewAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+const REFRESH_LOCK_NAME = "fs-auth-refresh";
+
+/**
+ * Xếp hàng refresh giữa các tab cùng origin (localStorage dùng chung).
+ * Trình duyệt không có Web Locks → chạy thẳng (single-flight trong tab vẫn áp dụng).
+ */
+function withCrossTabRefreshLock<T>(fn: () => T | Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) return Promise.resolve().then(fn);
+  return locks.request(REFRESH_LOCK_NAME, () => fn()) as Promise<T>;
+}
+
+async function refreshAccessToken(): Promise<string | null> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
     clearAccessToken();
@@ -251,6 +274,39 @@ export async function requestNewAccessToken(): Promise<string | null> {
     return null;
   }
 
+  const token = await withCrossTabRefreshLock(() => {
+    // Chờ lock xong, tab khác có thể đã xoay token (BE-7 chỉ cho 1 lần dùng
+    // mỗi refresh token) → dùng luôn cặp token mới, không gọi BE nữa.
+    const latest = getRefreshToken();
+    if (!latest) return null;
+    const access = getAccessToken();
+    if (latest !== refreshToken && access) return access;
+    return exchangeRefreshToken(latest);
+  });
+  if (!token && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+  return token;
+}
+
+/**
+ * Refresh thất bại. Nếu refresh token trong storage đã khác token vừa gửi thì
+ * tab khác vừa xoay vòng thành công (BE chỉ cho 1 request thắng; localStorage
+ * dùng chung giữa các tab) → KHÔNG xoá cặp token mới đó, dùng luôn access
+ * token hiện tại. Ngược lại mới coi là hết phiên: xoá token, trả null.
+ */
+function onRefreshFailed(sentRefreshToken: string): string | null {
+  const currentRefresh = getRefreshToken();
+  const currentAccess = getAccessToken();
+  if (currentRefresh && currentRefresh !== sentRefreshToken && currentAccess) {
+    return currentAccess;
+  }
+  clearAccessToken();
+  clearRefreshToken();
+  return null;
+}
+
+async function exchangeRefreshToken(refreshToken: string): Promise<string | null> {
   try {
     const url = buildUrl("/api/v1/auth/refresh-token");
     const res = await fetch(url, {
@@ -262,11 +318,7 @@ export async function requestNewAccessToken(): Promise<string | null> {
       body: JSON.stringify({ refreshToken }),
     });
 
-    if (!res.ok) {
-      clearAccessToken();
-      clearRefreshToken();
-      return null;
-    }
+    if (!res.ok) return onRefreshFailed(refreshToken);
 
     const payload = (await res.json()) as BackendEnvelope<{
       accessToken?: string;
@@ -286,13 +338,9 @@ export async function requestNewAccessToken(): Promise<string | null> {
       return newAccessToken;
     }
 
-    clearAccessToken();
-    clearRefreshToken();
-    return null;
+    return onRefreshFailed(refreshToken);
   } catch {
-    clearAccessToken();
-    clearRefreshToken();
-    return null;
+    return onRefreshFailed(refreshToken);
   }
 }
 
@@ -338,9 +386,12 @@ export async function apiFetch<T>(
     ...(headers as Record<string, string> | undefined),
   };
 
+  // Token thực sự gắn vào request – để nhận ra 401 "đến muộn" (token đã được
+  // refresh bởi request khác trong lúc request này đang bay).
+  let sentToken: string | null = null;
   if (withAuth) {
-    const token = getAccessToken();
-    if (token) finalHeaders["Authorization"] = `Bearer ${token}`;
+    sentToken = getAccessToken();
+    if (sentToken) finalHeaders["Authorization"] = `Bearer ${sentToken}`;
   }
 
   let body: BodyInit | undefined = (init as { body?: BodyInit }).body;
@@ -381,17 +432,13 @@ export async function apiFetch<T>(
           !path.includes("/auth/refresh-token") &&
           !path.includes("/auth/login")
         ) {
-          let newToken: string | null = null;
-          if (!isRefreshing) {
-            isRefreshing = true;
-            newToken = await requestNewAccessToken();
-            isRefreshing = false;
-            onRefreshed(newToken);
-          } else {
-            newToken = await new Promise<string | null>((resolve) => {
-              subscribeTokenRefresh((token) => resolve(token));
-            });
-          }
+          // Token hiện tại đã khác token đã gửi → nơi khác vừa refresh xong:
+          // gọi lại bằng token hiện tại, không xoay refresh token thêm lần nữa.
+          const currentToken = getAccessToken();
+          const newToken =
+            currentToken && currentToken !== sentToken
+              ? currentToken
+              : await requestNewAccessToken();
 
           if (newToken) {
             finalHeaders["Authorization"] = `Bearer ${newToken}`;

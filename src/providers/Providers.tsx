@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { WsConnectionProvider } from "./WsConnectionProvider";
 import { SessionCookieBridge } from "./SessionCookieBridge";
+import { SessionExpiryListener } from "./SessionExpiryListener";
 import { NetworkStatusListener } from "./NetworkStatusListener";
 
 /**
@@ -13,6 +14,7 @@ import { NetworkStatusListener } from "./NetworkStatusListener";
  * - QueryClientProvider: cache dữ liệu server.
  * - WsConnectionProvider: mount STOMP context (lazy).
  * - SessionCookieBridge: đồng bộ access_token localStorage <-> cookie.
+ * - SessionExpiryListener: refresh token hỏng → reset auth store + về /login.
  * - <Toaster/>: thông báo kết quả (rule §7).
  * - <NetworkStatusListener/>: cảnh báo mất mạng thời gian thực.
  */
@@ -34,6 +36,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SessionCookieBridge />
+      <SessionExpiryListener />
       <NetworkStatusListener />
       <WsConnectionProvider>{children}</WsConnectionProvider>
       <Toaster richColors position="top-right" duration={4000} />

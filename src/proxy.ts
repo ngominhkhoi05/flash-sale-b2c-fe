@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_KEYS, ROLES, type Role } from "@/lib/constants";
+import { COOKIE_KEYS, ROLES, ROUTES, type Role } from "@/lib/constants";
+import { sanitizeRedirectPath } from "@/lib/auth/require-auth";
 
 /**
  * Proxy phan quyen route (Next 16 doi tu middleware sang proxy) (rule routing-guards.mdc, auth-jwt.mdc).
@@ -79,8 +80,10 @@ function buildLoginRedirect(req: NextRequest): URL {
   return url;
 }
 
-function redirect(url: URL, req: NextRequest) {
-  return NextResponse.redirect(url, { headers: req.headers });
+// KHÔNG truyền `req.headers` vào response:
+// trước đây cách đó chép mọi header của request (Cookie, Host…) sang response.
+function redirect(url: URL) {
+  return NextResponse.redirect(url);
 }
 
 /** Quyết định điều hướng cho Storefront & Auth pages khi đã đăng nhập. */
@@ -99,14 +102,19 @@ function handleAuthPages(ctx: GuardContext): NextResponse | null {
     }
 
     const url = req.nextUrl.clone();
-    url.pathname =
+    const portal =
       role === ROLES.ADMIN
         ? "/admin"
         : role === ROLES.SELLER
           ? "/seller"
           : "/";
-    url.search = "";
-    return redirect(url, req);
+    // Giữ đích đến ?redirect= (đã sanitize chống open redirect); không có → portal.
+    const wanted = req.nextUrl.searchParams.get("redirect");
+    const safe = wanted ? sanitizeRedirectPath(wanted) : ROUTES.HOME;
+    const target = new URL(safe === ROUTES.HOME ? portal : safe, req.nextUrl.origin);
+    url.pathname = target.pathname;
+    url.search = target.search;
+    return redirect(url);
   }
   return null;
 }
@@ -121,18 +129,18 @@ function handleSeller(ctx: GuardContext): NextResponse | null {
   }
   // Cho phép trang đăng ký gian hàng cho tất cả tài khoản đã đăng nhập
   if (pathname.startsWith("/seller/register")) {
-    if (!role) return redirect(buildLoginRedirect(req), req);
+    if (!role) return redirect(buildLoginRedirect(req));
     return null;
   }
 
   // Cho phép trang "hồ sơ chờ duyệt" mà không cần role SELLER
   if (pathname.startsWith("/seller/pending-review")) {
-    if (!role) return redirect(buildLoginRedirect(req), req);
+    if (!role) return redirect(buildLoginRedirect(req));
     return null;
   }
 
   // Bắt buộc đăng nhập trước khi vào Kênh Người Bán
-  if (!role) return redirect(buildLoginRedirect(req), req);
+  if (!role) return redirect(buildLoginRedirect(req));
 
   // Nếu là ADMIN, cho phép vào xem tất cả
   if (role === ROLES.ADMIN) return null;
@@ -147,13 +155,13 @@ function handleSeller(ctx: GuardContext): NextResponse | null {
     const url = req.nextUrl.clone();
     url.pathname = "/forbidden";
     url.search = "";
-    return redirect(url, req);
+    return redirect(url);
   }
   if (storeStatus === "PENDING") {
     const url = req.nextUrl.clone();
     url.pathname = "/seller/pending-review";
     url.search = "";
-    return redirect(url, req);
+    return redirect(url);
   }
   if (storeStatus === "BANNED") {
     // Shop bị khóa vẫn được phép đăng nhập và xem Kênh Người Bán (orders, products cũ, profile...)
@@ -162,7 +170,7 @@ function handleSeller(ctx: GuardContext): NextResponse | null {
       const url = req.nextUrl.clone();
       url.pathname = "/seller/products";
       url.search = "";
-      return redirect(url, req);
+      return redirect(url);
     }
     return null;
   }
@@ -177,12 +185,12 @@ function handleAdmin(ctx: GuardContext): NextResponse | null {
   if (process.env.NEXT_PUBLIC_USE_MOCKS === "true") {
     return null;
   }
-  if (!role) return redirect(buildLoginRedirect(req), req);
+  if (!role) return redirect(buildLoginRedirect(req));
   if (role !== ROLES.ADMIN) {
     const url = req.nextUrl.clone();
     url.pathname = "/forbidden";
     url.search = "";
-    return redirect(url, req);
+    return redirect(url);
   }
   return null;
 }
@@ -225,7 +233,7 @@ function isStorefrontProtected(pathname: string): boolean {
 function handleStorefrontProtected(ctx: GuardContext): NextResponse | null {
   const { req, role, pathname } = ctx;
   if (!isStorefrontProtected(pathname)) return null;
-  if (!role) return redirect(buildLoginRedirect(req), req);
+  if (!role) return redirect(buildLoginRedirect(req));
   // Đã đăng nhập → cho qua. AuthGuard ở client sẽ check lại role nếu cần.
   return null;
 }

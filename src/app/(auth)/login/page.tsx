@@ -3,8 +3,10 @@
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/stores/auth.store";
-import { getAccessToken } from "@/lib/api/client";
+import { getAccessToken, requestNewAccessToken } from "@/lib/api/client";
+import { sanitizeRedirectPath } from "@/lib/auth/require-auth";
 import { ROUTES, ROLES } from "@/lib/constants";
+import { isTokenExpired } from "@/features/auth/jwt";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
@@ -41,16 +43,32 @@ function LoginContent() {
     }
 
     if (!user) return;
-    // Ưu tiên redirect param nếu có (từ proxy redirect)
-    if (redirect) {
-      router.replace(redirect);
-    } else if (user.role === ROLES.SELLER) {
-      router.replace(ROUTES.SELLER_HOME);
-    } else if (user.role === ROLES.ADMIN) {
-      router.replace(ROUTES.ADMIN_HOME);
-    } else {
-      router.replace(ROUTES.HOME);
+    // Ưu tiên redirect param nếu có (từ proxy redirect) – luôn sanitize để
+    // chống open redirect (?redirect=https://evil.com, //evil.com, /\evil.com).
+    const target = redirect
+      ? sanitizeRedirectPath(redirect)
+      : user.role === ROLES.SELLER
+        ? ROUTES.SELLER_HOME
+        : user.role === ROLES.ADMIN
+          ? ROUTES.ADMIN_HOME
+          : ROUTES.HOME;
+
+    if (!isTokenExpired(token)) {
+      router.replace(target);
+      return;
     }
+
+    // Access token hết hạn: proxy đọc cookie hết hạn nên đã đá về /login.
+    // Chuyển đi ngay sẽ bị đá lại → refresh trước; hỏng thì coi như đăng xuất.
+    let cancelled = false;
+    void requestNewAccessToken().then((fresh) => {
+      if (cancelled) return;
+      if (fresh) router.replace(target);
+      else reset();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [user, router, redirect, reset]);
 
   return (

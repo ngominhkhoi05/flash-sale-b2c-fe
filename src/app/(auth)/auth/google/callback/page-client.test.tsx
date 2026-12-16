@@ -552,6 +552,23 @@ describe("GoogleCallbackClient", () => {
       // Redirect về / (đã login rồi)
       expect(mockReplace).toHaveBeenCalledWith("/");
     });
+
+    // Auth audit 2026-12-17: nhánh reload cũng phải sanitize post_login_redirect
+    it("reload với post_login_redirect ngoài domain → về / (chống open redirect)", async () => {
+      window.sessionStorage.setItem("google_oauth_callback_processed", "true");
+      window.sessionStorage.setItem("post_login_redirect", "https://evil.com");
+      setupSearchParams({ code: "AUTH_CODE" });
+
+      render(
+        <TestWrapper>
+          <GoogleCallbackClient />
+        </TestWrapper>
+      );
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+      expect(mockReplace).not.toHaveBeenCalledWith("https://evil.com");
+      expect(mockReplace).toHaveBeenCalledWith("/");
+    });
   });
 
   // ── UI verification (Commit F — redesign per Stitch) ──────────────────

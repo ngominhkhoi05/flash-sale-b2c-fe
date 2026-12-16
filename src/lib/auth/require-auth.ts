@@ -10,7 +10,8 @@ import { ROUTES } from "@/lib/constants";
 /**
  * Chuẩn hoá redirect path từ query string.
  * - Trim whitespace
- * - Path hợp lệ: bắt đầu bằng "/" và KHÔNG bắt đầu bằng "//" (open redirect)
+ * - Path hợp lệ: bắt đầu bằng "/" và KHÔNG bắt đầu bằng "//" (open redirect),
+ *   không chứa "\" hay ký tự điều khiển (trình duyệt chuẩn hoá thành "//")
  * - Path không hợp lệ → trả về ROUTES.HOME (mặc định an toàn)
  *
  * Tránh open redirect attack: nếu user truyền `?redirect=https://evil.com` hoặc
@@ -23,6 +24,9 @@ export function sanitizeRedirectPath(input: string | null | undefined): string {
   if (!trimmed.startsWith("/")) return ROUTES.HOME;
   // Ngăn protocol-relative URL: //evil.com → path ngoài domain
   if (trimmed.startsWith("//")) return ROUTES.HOME;
+  // Trình duyệt coi "\" như "/" và bỏ tab/xuống dòng trong URL:
+  // "/\evil.com", "/<tab>/evil.com" thực chất là "//evil.com".
+  if (/[\\\u0000-\u001F\u007F]/.test(trimmed)) return ROUTES.HOME;
   return trimmed;
 }
 

@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { COOKIE_KEYS, STORAGE_KEYS } from "@/lib/constants";
+import { getRefreshToken, requestNewAccessToken } from "@/lib/api/client";
+import { isTokenExpired } from "@/features/auth/jwt";
 
 /** Cookie attrs dùng chung cho `access_token`. */
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24; // 24h
@@ -57,6 +59,16 @@ export function SessionCookieBridge(): null {
 
     // 1) Sync lần đầu khi mount
     syncFromStorage();
+
+    // 1b) Access token đã hết hạn (vd mở lại tab sau >1 giờ) mà còn refresh
+    // token → refresh ngay để cookie có token mới; nếu không, proxy và Server
+    // Component (/orders, /orders/[id]) đọc cookie hết hạn và đá về /login.
+    // requestNewAccessToken tự ghi cookie khi thành công, tự phát
+    // SESSION_EXPIRED_EVENT khi thất bại.
+    const current = window.localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+    if (current && isTokenExpired(current) && getRefreshToken()) {
+      void requestNewAccessToken();
+    }
 
     // 2) Listen `storage` event cho cross-tab + same-tab updates
     const onStorage = (event: StorageEvent) => {

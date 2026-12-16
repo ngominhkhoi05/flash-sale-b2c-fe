@@ -2,6 +2,7 @@ import { Client, type IMessage, type StompConfig } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 import { WS_RECONNECT_BACKOFF_MS } from "@/lib/constants";
 import { isTokenExpired } from "@/features/auth/jwt";
+import { getAccessToken } from "@/lib/api/client";
 
 /**
  * STOMP client factory — BE contract 2026-10-15.
@@ -69,15 +70,21 @@ export function createFlashSaleStompClient(
   accessToken: string | null
 ): FlashSaleStompClient {
   const wsBase = getWsUrl();
-  // Nếu token đã hết hạn, không gửi query param token để fallback về public access an toàn
-  const validToken = accessToken && !isTokenExpired(accessToken) ? accessToken : null;
+  // Token cho mỗi lần handshake: ưu tiên token MỚI NHẤT trong localStorage
+  // (STOMP gọi lại factory mỗi lần auto-reconnect – sau khi apiFetch refresh,
+  // token truyền lúc tạo client đã cũ). Token hết hạn → không gửi, fallback
+  // public access an toàn.
+  const currentValidToken = (): string | null => {
+    const token = getAccessToken() ?? accessToken;
+    return token && !isTokenExpired(token) ? token : null;
+  };
 
   const config: StompConfig = {
     // Truyền token qua URL query param cho handshake interceptor
     // (BE `HandshakeAuthInterceptor` đọc `token` query param).
     // Giới hạn transport an toàn, bỏ jsonp/iframe để tránh CORS error và fallback storm
     webSocketFactory: () =>
-      new SockJS(buildSockJsUrl(wsBase, validToken), null, {
+      new SockJS(buildSockJsUrl(wsBase, currentValidToken()), null, {
         transports: ["websocket", "xhr-streaming", "xhr-polling"],
       }) as unknown as WebSocket,
     reconnectDelay: WS_RECONNECT_BACKOFF_MS[0],
