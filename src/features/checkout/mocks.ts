@@ -174,6 +174,7 @@ export const mockCheckoutData: CheckoutData = {
   paymentMethod: "ZALOPAY",
   totalItems: 3,
   totalOrders: 2,
+  vibeCareFeePerOrder: 0,
 };
 
 /**

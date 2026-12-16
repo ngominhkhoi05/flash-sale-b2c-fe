@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useOrderById, useCancelOrder } from "@/features/orders/hooks";
 import { useOrderPayment } from "@/features/checkout";
@@ -28,6 +29,7 @@ interface StepItem {
 }
 
 export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
+  const tDetail = useTranslations("orders.detail");
   const { user } = useAuth();
   const [showZaloPayModal, setShowZaloPayModal] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
@@ -90,12 +92,19 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   const isCompleted = order.status === ORDER_STATUS.COMPLETED || order.status === "COMPLETED";
   const isShipping = order.status === ORDER_STATUS.SHIPPING || order.status === "SHIPPING";
   const isConfirmed = order.status === ORDER_STATUS.CONFIRMED || order.status === "CONFIRMED";
+  // COD: shop xác nhận ≠ đã thu tiền — chỉ coi là đã thanh toán khi giao xong
+  // (hoặc BE báo payment SUCCESS). ZaloPay: đơn đã xác nhận trở đi là đã trả.
+  const isCod = order.paymentMethod === "COD";
   const isPaid =
+    order.paymentStatus === "SUCCESS" ||
     order.paymentStatus === "PAID" ||
     order.status === "PAID" ||
-    isConfirmed ||
-    isShipping ||
-    isCompleted;
+    (isCod ? isCompleted : isConfirmed || isShipping || isCompleted);
+  const paymentLabel = isPaid
+    ? tDetail("paymentPaid")
+    : isCod
+      ? tDetail("paymentCodOnDelivery")
+      : tDetail("paymentPending");
 
   // Xác định các mốc trong tiến trình
   const steps: StepItem[] = [
@@ -389,7 +398,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
                         : "bg-amber-100 text-amber-800"
                     )}
                   >
-                    {isPaid ? "Thành công" : "Chờ thanh toán"}
+                    {paymentLabel}
                   </span>
                 </div>
               </div>
@@ -513,7 +522,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
                           isPaid ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
                         )}
                       >
-                        {isPaid ? "Thành công" : "Đang chờ thanh toán"}
+                        {paymentLabel}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-on-surface-variant">

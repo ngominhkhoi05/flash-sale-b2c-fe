@@ -124,6 +124,39 @@ describe("Orders API", () => {
       );
       expect(result).toEqual(mockDetail);
     });
+
+    it("chuẩn hoá shape BE thật: địa chỉ phẳng + subtotalAmount/voucherDiscountAmount", async () => {
+      mockApiFetch.mockResolvedValueOnce({
+        id: 16,
+        orderCode: "ORD-16",
+        storeId: 2,
+        storeName: "Sports Arena",
+        status: "CONFIRMED",
+        paymentStatus: "PENDING",
+        paymentMethod: "COD",
+        recipientName: "Co Phuong Tran",
+        recipientPhone: "1913619399091",
+        shippingAddressText: "226 Main St, Ward 1, Cau Giay, Hai Phong",
+        subtotalAmount: 100000,
+        voucherDiscountAmount: 10000,
+        platformVoucherDiscountAmount: 5000,
+        shippingFee: 30000,
+        totalAmount: 115000,
+        items: [],
+        createdAt: "2026-12-16T18:00:00Z",
+      });
+      const result = await getOrderById(16);
+      expect(result.shippingAddress).toEqual(
+        expect.objectContaining({
+          recipientName: "Co Phuong Tran",
+          phone: "1913619399091",
+          fullAddress: "226 Main St, Ward 1, Cau Giay, Hai Phong",
+        }),
+      );
+      expect(result.subtotal).toBe(100000);
+      expect(result.discountAmount).toBe(15000);
+      expect(result.shippingFee).toBe(30000);
+    });
   });
 
   describe("cancelOrderById", () => {

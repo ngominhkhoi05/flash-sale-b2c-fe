@@ -47,10 +47,8 @@ vi.mock("next-intl", () => {
     "storefront.checkout.qrPayment.copyOrderCode": "Sao chép mã",
     "storefront.checkout.qrPayment.totalLabel":
       "Tổng thanh toán ({count} đơn):",
-    "storefront.checkout.qrPayment.savingsLabel": "Tiết kiệm 50k",
     "storefront.checkout.qrPayment.detailsTitle":
-      "Chi tiết {count} đơn hàng gộp",
-    "storefront.checkout.qrPayment.scanOnce": "1 lần quét",
+      "Chi tiết đơn hàng ({count})",
     "storefront.checkout.qrPayment.expiryAlert":
       "Nếu không hoàn tất trước khi hết giờ, {count} đơn hàng sẽ tự động hủy và các sản phẩm giá Flash Sale sẽ được hoàn lại kho.",
     "storefront.checkout.qrPayment.completedCta":
@@ -60,6 +58,8 @@ vi.mock("next-intl", () => {
     "storefront.checkout.qrPayment.mall": "Mall",
     "storefront.checkout.qrPayment.official": "Chính hãng",
     "storefront.checkout.qrPayment.codeLabel": "Mã:",
+    "storefront.checkout.qrPayment.qrAlt": "Mã QR ZaloPay",
+    "storefront.checkout.qrPayment.orderProgress": "Đơn {current}/{total}",
   };
 
   const buildT = (namespace?: string) => {
@@ -213,3 +213,63 @@ function makeOrder(overrides?: Partial<QrOrderDetail>): QrOrderDetail {
     ...overrides,
   };
 }
+
+// Batch E #10 — không hard-code giá gạch ngang / badge tiết kiệm (BE không có dữ liệu).
+describe("QrPaymentModule — Batch E #10", () => {
+  it("does not render fake strikethrough price or savings badge", () => {
+    const { container } = render(
+      <QrPaymentModule order={makeOrder()} onComplete={vi.fn()} />,
+    );
+    expect(screen.queryByText("Tiết kiệm 50k")).not.toBeInTheDocument();
+    expect(container.querySelector(".line-through")).toBeNull();
+  });
+});
+
+// Batch E #26 — countdown theo giờ server (offset), hết hạn báo cho parent.
+describe("QrPaymentModule — Batch E #26 server time", () => {
+  const T = new Date("2026-12-17T10:00:00.000Z").getTime();
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts down using server offset instead of client clock", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T);
+    const order = makeOrder({ expiresAt: new Date(T + 5 * 60_000).toISOString() });
+    // Server chạy nhanh hơn client 60s → còn 4 phút.
+    render(
+      <QrPaymentModule order={order} onComplete={vi.fn()} serverOffsetMs={60_000} />,
+    );
+    expect(screen.getByTestId("countdown-timer").textContent).toBe("04:00");
+  });
+
+  it("calls onExpire when server time passes expiresAt", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T);
+    const onExpire = vi.fn();
+    const order = makeOrder({ expiresAt: new Date(T + 30_000).toISOString() });
+    // Theo client còn 30s, theo server (nhanh 60s) đã hết hạn.
+    render(
+      <QrPaymentModule
+        order={order}
+        onComplete={vi.fn()}
+        serverOffsetMs={60_000}
+        onExpire={onExpire}
+      />,
+    );
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("qr-expired-overlay")).toBeInTheDocument();
+  });
+
+  it("renders sequential progress label for multi-shop checkout", () => {
+    render(
+      <QrPaymentModule
+        order={makeOrder()}
+        onComplete={vi.fn()}
+        progress={{ current: 1, total: 2 }}
+      />,
+    );
+    expect(screen.getByTestId("qr-order-progress")).toHaveTextContent("Đơn 1/2");
+  });
+});

@@ -146,6 +146,11 @@ export type ApiFetchOptions = Omit<RequestInit, "body"> & {
   retries?: number;
   /** Bỏ qua mock data ngay cả khi mock mode đang bật */
   skipMock?: boolean;
+  /**
+   * Nhận `timestamp` (ISO, giờ server) của envelope khi request thành công —
+   * dùng tính offset đồng hồ server (docs/CLAUDE.md §8.1). Không gọi nếu thiếu.
+   */
+  onServerTime?: (serverTime: string) => void;
 };
 
 interface BackendEnvelope<T> {
@@ -304,7 +309,19 @@ export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {}
 ): Promise<T> {
-  const { query, json, headers, retries = 0, withAuth = true, skipMock = false, ...init } = options;
+  const {
+    query,
+    json,
+    headers,
+    retries = 0,
+    withAuth = true,
+    skipMock = false,
+    onServerTime,
+    ...init
+  } = options;
+  const reportServerTime = (p: BackendEnvelope<T> | null) => {
+    if (onServerTime && p && typeof p.timestamp === "string") onServerTime(p.timestamp);
+  };
 
   // Nếu bật mock mode và không bị ép skip, kiểm tra mock data
   if (isMockMode() && !skipMock) {
@@ -392,6 +409,7 @@ export async function apiFetch<T>(
             }
 
             if (retryRes.ok) {
+              reportServerTime(retryPayload);
               if (
                 retryPayload &&
                 typeof retryPayload === "object" &&
@@ -421,6 +439,7 @@ export async function apiFetch<T>(
         });
       }
 
+      reportServerTime(payload);
       // Một số backend bọc { data }, một số trả thẳng T.
       if (
         payload &&

@@ -283,6 +283,21 @@
     "OUT_OF_STOCK": "Sản phẩm đã hết hàng.",
     "PURCHASE_LIMIT": "Bạn đã đạt giới hạn mua cho sản phẩm này.",
     "SLOT_NOT_ACTIVE": "Phiên Flash Sale chưa bắt đầu hoặc đã kết thúc.",
+    "ORDER_400_1": "Đơn hàng phải chứa ít nhất một sản phẩm",
+    "ORDER_400_2": "Số lượng tồn kho sản phẩm không đủ để đặt hàng",
+    "ORDER_400_4": "Gian hàng chưa được duyệt hoặc đang bị khóa, không thể đặt hàng",
+    "ORDER_400_3": "Trạng thái đơn hàng không cho phép thao tác này",
+    "ORDER_400_5": "Phương thức thanh toán chỉ hỗ trợ ZaloPay hoặc COD",
+    "VOUCHER_404": "Không tìm thấy mã giảm giá",
+    "VOUCHER_400_1": "Mã giảm giá đã hết hạn sử dụng",
+    "VOUCHER_400_2": "Mã giảm giá chưa đến thời gian hiệu lực",
+    "VOUCHER_400_3": "Mã giảm giá đã hết lượt sử dụng",
+    "VOUCHER_400_4": "Bạn đã dùng hết lượt cho phép đối với mã giảm giá này",
+    "VOUCHER_400_5": "Giá trị đơn hàng chưa đạt mức tối thiểu áp dụng mã",
+    "VOUCHER_400_6": "Mã giảm giá đang bị tạm khóa",
+    "VOUCHER_403": "Mã giảm giá của gian hàng không áp dụng cho đơn hàng gian hàng khác",
+    "VOUCHER_400_NOT_PLATFORM": "Mã này là voucher của gian hàng, không dùng làm voucher sàn",
+    "VOUCHER_400_NOT_STORE": "Voucher sàn không áp dụng như voucher của gian hàng",
     "google_cancelled": "Bạn đã hủy đăng nhập bằng Google.",
     "google_no_code": "Google không trả về mã xác thực. Vui lòng thử lại.",
     "google_state_mismatch": "Phiên đăng nhập không hợp lệ. Vui lòng thử lại.",
@@ -407,6 +422,47 @@
       }
     },
     "checkout": {
+      "confirm": {
+        "missingCodeTitle": "Không tìm thấy mã đơn hàng",
+        "missingCodeMessage": "Chọn sản phẩm Flash Sale để tạo đơn giữ chỗ trước khi xác nhận.",
+        "loadErrorTitle": "Không thể tải thông tin đơn giữ chỗ",
+        "loadErrorMessage": "Đơn giữ chỗ có thể đã hết hạn hoặc không thuộc tài khoản đang đăng nhập.",
+        "banner": "Đơn {code} đang được giữ chỗ Flash Sale. Hoàn tất thanh toán trước khi hết giờ.",
+        "countdownLabel": "Thời gian giữ chỗ còn lại",
+        "countdownFinished": "Đã hết hạn",
+        "cancelReservation": "Huỷ giữ chỗ",
+        "cancelDialogTitle": "Huỷ giữ chỗ đơn {code}?",
+        "cancelDialogDescription": "Sản phẩm sẽ được trả lại kho Flash Sale và không thể khôi phục đơn này.",
+        "cancelDialogDismiss": "Giữ lại",
+        "cancelSuccess": "Đã huỷ giữ chỗ",
+        "cancelError": "Không thể huỷ giữ chỗ, thử lại sau",
+        "addressTitle": "Địa chỉ nhận hàng",
+        "addressLockedNote": "Địa chỉ đã được chốt khi giữ chỗ. Đổi địa chỉ mặc định trong Tài khoản trước lần mua sau.",
+        "addressMissing": "Đơn chưa có thông tin địa chỉ nhận hàng",
+        "itemsTitle": "Sản phẩm ({count} đơn hàng)",
+        "orderCode": "Mã: {code}",
+        "itemMeta": "Phân loại: {variant} · SL: x{quantity}",
+        "unitPrice": "{price} / sp",
+        "imageAlt": "Ảnh sản phẩm {name}",
+        "paymentTitle": "Phương thức thanh toán",
+        "zalopay": "ZaloPay QR",
+        "zalopayHint": "Quét mã QR để thanh toán",
+        "cod": "Thanh toán khi nhận hàng (COD)",
+        "codHint": "Trả tiền mặt khi nhận hàng",
+        "summaryTitle": "Tóm tắt đơn hàng",
+        "subtotal": "Tạm tính",
+        "voucherDiscount": "Giảm giá voucher",
+        "shippingFee": "Phí vận chuyển",
+        "platformVoucherDiscount": "Giảm giá voucher sàn",
+        "vibeCareFee": "Phí VibeCare",
+        "total": "Tổng thanh toán",
+        "submitZalopay": "Thanh toán qua ZaloPay",
+        "submitCod": "Xác nhận đặt hàng (COD)",
+        "submitting": "Đang xử lý…",
+        "backToFlashSale": "Quay lại Flash Sale",
+        "codSuccess": "Đã xác nhận đặt hàng COD",
+        "codError": "Không thể xác nhận đơn COD, thử lại sau"
+      },
       "title": "Thanh toán",
       "breadcrumb": "Thanh toán",
       "nav": {
@@ -435,6 +491,9 @@
       "splitBanner": {
         "text": "Đơn của bạn gồm sản phẩm từ {count} shop nên sẽ được tách thành {count} đơn hàng riêng biệt nhằm tối ưu vận chuyển."
       },
+      "submitResult": {
+        "codConfirmFailed": "Đã tạo đơn nhưng chưa xác nhận được COD. Kiểm tra trong Đơn hàng"
+      },
       "shopCard": {
         "voucherLabel": "Voucher của shop:",
         "changeVoucher": "Đổi mã",
@@ -442,19 +501,23 @@
         "shippingFee": "Phí giao hàng:",
         "shopSubtotal": "Tạm tính đơn này:",
         "estimatedDelivery": "Giao dự kiến:",
-        "shopBadge": "Đơn 1 –"
+        "orderTitle": "Đơn {index} – {shop}",
+        "chooseVoucher": "Chọn voucher shop"
       },
       "voucherCard": {
         "title": "Mã giảm giá VibeMart",
         "seeAll": "Xem thêm mã",
         "placeholder": "Nhập mã giảm giá (vd: VIBE30K)",
         "apply": "Áp dụng",
-        "removeAria": "Gỡ mã giảm giá"
+        "removeAria": "Gỡ mã giảm giá",
+        "invalid": "Mã \"{code}\" không hợp lệ hoặc đã hết hạn",
+        "notApplicable": "Mã không áp dụng được cho đơn này",
+        "applyError": "Không thể áp dụng mã. Thử lại sau"
       },
       "paymentCard": {
         "title": "Phương thức thanh toán",
         "zaloPay": "ZaloPay – Quét mã QR",
-        "zaloPayDesc": "Quét 1 mã QR duy nhất để thanh toán tất cả các đơn hàng nhanh chóng, hoàn tiền tức thì nếu hủy.",
+        "zaloPayDesc": "Quét mã QR ZaloPay để thanh toán. Nếu mua từ nhiều shop, bạn sẽ thanh toán lần lượt từng đơn.",
         "zaloPayHint": "Hỗ trợ Napas / Visa / MasterCard",
         "cod": "Thanh toán khi nhận hàng (COD)",
         "codDesc": "Thanh toán tiền mặt cho nhân viên giao hàng khi nhận từng kiện. Vui lòng chuẩn bị đúng số tiền.",
@@ -468,7 +531,8 @@
         "description": "Đổi mới miễn phí trong 30 ngày nếu có lỗi từ nhà sản xuất, không cần hoá đơn. Áp dụng cho sản phẩm Mall & Official Mall.",
         "price": "Thêm chỉ với {price}",
         "add": "Thêm gói",
-        "added": "Đã thêm"
+        "added": "Đã thêm",
+        "pricePerOrder": "{price}/đơn"
       },
       "summary": {
         "title": "Tóm tắt đơn hàng",
@@ -508,12 +572,28 @@
           "appliedDone": "Đã áp dụng",
           "unavailable": "Không khả dụng",
           "close": "Đóng",
-          "expires": "HSD: {date}"
+          "expires": "HSD: {date}",
+          "shopTitle": "Chọn voucher của {shop}",
+          "discount": "Giảm {amount}",
+          "minOrder": "Đơn tối thiểu {amount}",
+          "shortfall": "Mua thêm {amount} để dùng mã"
         }
       },
       "empty": "Không có sản phẩm để thanh toán",
       "loading": "Đang tải trang thanh toán…",
       "qrPayment": {
+        "expiredLabel": "Hết hạn",
+        "orderProgress": "Đơn {current}/{total}",
+        "codCta": "Thanh toán khi nhận hàng (COD)",
+        "pendingConfirmation": "Chưa nhận được xác nhận từ ZaloPay. Hoàn tất thanh toán trên ứng dụng rồi thử lại.",
+        "actionError": "Không thể xử lý yêu cầu. Thử lại sau.",
+        "missingCodeTitle": "Thiếu mã đơn hàng",
+        "missingCodeMessage": "Không tìm thấy đơn cần thanh toán. Kiểm tra lại trong mục Đơn hàng.",
+        "goToOrders": "Xem đơn hàng của tôi",
+        "loadErrorTitle": "Không thể tải thông tin thanh toán",
+        "loadErrorMessage": "Đã có lỗi khi tải mã QR. Thử lại.",
+        "qrUnavailableTitle": "Chưa có mã QR",
+        "qrUnavailableMessage": "Hệ thống chưa tạo được mã thanh toán cho đơn này. Thử lại sau ít phút.",
         "title": "Quét mã để thanh toán",
         "zaloPayBadge": "ZaloPay",
         "vietQrBadge": "VietQR",
@@ -531,9 +611,7 @@
         "copySuccess": "Đã sao chép mã giao dịch",
         "copyError": "Không thể sao chép mã",
         "totalLabel": "Tổng thanh toán ({count} đơn):",
-        "savingsLabel": "Tiết kiệm 50k",
-        "detailsTitle": "Chi tiết {count} đơn hàng gộp",
-        "scanOnce": "1 lần quét",
+        "detailsTitle": "Chi tiết đơn hàng ({count})",
         "expiryAlert": "Nếu không hoàn tất trước khi hết giờ, {count} đơn hàng sẽ tự động hủy và các sản phẩm giá Flash Sale sẽ được hoàn lại kho.",
         "completedCta": "Tôi đã hoàn tất thanh toán",
         "completedToast": "Đã ghi nhận thanh toán. Đang chuyển sang trang đơn hàng...",
@@ -558,6 +636,12 @@
         "title": "Đặt hàng thành công!",
         "subtitle": "Cảm ơn bạn! {count} đơn hàng đã được gửi tới shop và đang được chuẩn bị để giao.",
         "paidBadge": "Đã thanh toán",
+        "codBadge": "Thanh toán khi nhận hàng",
+        "paymentMethodCod": "Thanh toán khi nhận hàng (COD)",
+        "codPendingTitle": "Đơn hàng chưa được xác nhận",
+        "codPendingMessage": "Đơn COD của bạn chưa được hệ thống xác nhận. Kiểm tra lại trong mục Đơn hàng.",
+        "goToOrders": "Xem đơn hàng của tôi",
+        "redirectingToPayment": "Đơn chưa được thanh toán, đang chuyển tới trang thanh toán...",
         "codeLabel": "Mã:",
         "paymentMethodZaloPay": "ZaloPay QR",
         "totalLabel": "Tổng thanh toán",
@@ -1062,6 +1146,11 @@
     }
   },
   "orders": {
+    "detail": {
+      "paymentPaid": "Thành công",
+      "paymentPending": "Chờ thanh toán",
+      "paymentCodOnDelivery": "Thu tiền khi nhận hàng"
+    },
     "pageTitle": "Đơn mua của tôi",
     "breadcrumbHome": "Trang chủ",
     "breadcrumbAccount": "Tài khoản của tôi",

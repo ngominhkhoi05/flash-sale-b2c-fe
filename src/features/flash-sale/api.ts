@@ -116,7 +116,8 @@ export async function reserveFlashSale(
 
   // Gửi Idempotency-Key để chống double order khi retry
   if (idempotencyKey) {
-    headers["X-Idempotency-Key"] = idempotencyKey;
+    // Batch A #15: spec live khai báo header "Idempotency-Key".
+    headers["Idempotency-Key"] = idempotencyKey;
   }
 
   return apiFetch<ReservationResponse>("/api/v1/flash-sales/reserve", {

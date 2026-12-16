@@ -283,6 +283,21 @@
     "OUT_OF_STOCK": "Product is out of stock.",
     "PURCHASE_LIMIT": "You've reached the purchase limit for this product.",
     "SLOT_NOT_ACTIVE": "Flash sale slot is not active.",
+    "ORDER_400_1": "The order must contain at least one product",
+    "ORDER_400_2": "Not enough stock to place this order",
+    "ORDER_400_4": "The store is not approved or is locked",
+    "ORDER_400_3": "This action is not allowed for the current order status",
+    "ORDER_400_5": "Only ZaloPay or COD payment is supported",
+    "VOUCHER_404": "Voucher not found",
+    "VOUCHER_400_1": "The voucher has expired",
+    "VOUCHER_400_2": "The voucher is not active yet",
+    "VOUCHER_400_3": "The voucher is fully redeemed",
+    "VOUCHER_400_4": "You have reached the usage limit for this voucher",
+    "VOUCHER_400_5": "The order does not meet the minimum amount for this voucher",
+    "VOUCHER_400_6": "The voucher is temporarily disabled",
+    "VOUCHER_403": "This store voucher does not apply to another store",
+    "VOUCHER_400_NOT_PLATFORM": "This is a store voucher and cannot be used as a platform voucher",
+    "VOUCHER_400_NOT_STORE": "A platform voucher cannot be used as a store voucher",
     "google_cancelled": "You cancelled the Google sign-in.",
     "google_no_code": "Google did not return an authorisation code. Please try again.",
     "google_state_mismatch": "Invalid sign-in session. Please try again.",
@@ -407,6 +422,47 @@
       }
     },
     "checkout": {
+      "confirm": {
+        "missingCodeTitle": "Order code not found",
+        "missingCodeMessage": "Pick a Flash Sale product to create a reservation before confirming.",
+        "loadErrorTitle": "Could not load the reserved order",
+        "loadErrorMessage": "The reservation may have expired or belong to another account.",
+        "banner": "Order {code} is reserved in Flash Sale. Complete payment before the time runs out.",
+        "countdownLabel": "Reservation time left",
+        "countdownFinished": "Expired",
+        "cancelReservation": "Cancel reservation",
+        "cancelDialogTitle": "Cancel reservation for order {code}?",
+        "cancelDialogDescription": "The items will return to Flash Sale stock and this order cannot be restored.",
+        "cancelDialogDismiss": "Keep it",
+        "cancelSuccess": "Reservation cancelled",
+        "cancelError": "Could not cancel the reservation, try again later",
+        "addressTitle": "Shipping address",
+        "addressLockedNote": "The address was locked when reserving. Change your default address in Account before your next purchase.",
+        "addressMissing": "This order has no shipping address",
+        "itemsTitle": "Products ({count} orders)",
+        "orderCode": "Code: {code}",
+        "itemMeta": "Variant: {variant} · Qty: x{quantity}",
+        "unitPrice": "{price} / item",
+        "imageAlt": "Product image {name}",
+        "paymentTitle": "Payment method",
+        "zalopay": "ZaloPay QR",
+        "zalopayHint": "Scan a QR code to pay",
+        "cod": "Cash on delivery (COD)",
+        "codHint": "Pay in cash on delivery",
+        "summaryTitle": "Order summary",
+        "subtotal": "Subtotal",
+        "voucherDiscount": "Voucher discount",
+        "shippingFee": "Shipping fee",
+        "platformVoucherDiscount": "Platform voucher discount",
+        "vibeCareFee": "VibeCare fee",
+        "total": "Total",
+        "submitZalopay": "Pay with ZaloPay",
+        "submitCod": "Place order (COD)",
+        "submitting": "Processing…",
+        "backToFlashSale": "Back to Flash Sale",
+        "codSuccess": "COD order confirmed",
+        "codError": "Could not confirm the COD order, try again later"
+      },
       "title": "Checkout",
       "breadcrumb": "Checkout",
       "nav": {
@@ -435,6 +491,9 @@
       "splitBanner": {
         "text": "Your order contains products from {count} shops, so it will be split into {count} separate orders for faster delivery."
       },
+      "submitResult": {
+        "codConfirmFailed": "Order created but COD could not be confirmed. Check it in Orders"
+      },
       "shopCard": {
         "voucherLabel": "Shop voucher:",
         "changeVoucher": "Change code",
@@ -442,19 +501,23 @@
         "shippingFee": "Shipping fee:",
         "shopSubtotal": "Shop subtotal:",
         "estimatedDelivery": "Estimated delivery:",
-        "shopBadge": "Order 1 –"
+        "orderTitle": "Order {index} – {shop}",
+        "chooseVoucher": "Choose shop voucher"
       },
       "voucherCard": {
         "title": "VibeMart discount codes",
         "seeAll": "See all codes",
         "placeholder": "Enter a code (e.g. VIBE30K)",
         "apply": "Apply",
-        "removeAria": "Remove code"
+        "removeAria": "Remove code",
+        "invalid": "Code \"{code}\" is invalid or expired",
+        "notApplicable": "This code cannot be applied to this order",
+        "applyError": "Could not apply the code. Try again later"
       },
       "paymentCard": {
         "title": "Payment method",
         "zaloPay": "ZaloPay – Scan QR",
-        "zaloPayDesc": "Scan a single QR code to pay for all orders. Instant refund on cancellation.",
+        "zaloPayDesc": "Scan a ZaloPay QR code to pay. Orders from several shops are paid one after another.",
         "zaloPayHint": "Supports Napas / Visa / MasterCard",
         "cod": "Cash on delivery (COD)",
         "codDesc": "Pay cash to the courier when receiving each parcel. Please prepare the exact amount.",
@@ -468,7 +531,8 @@
         "description": "Free replacement within 30 days for any manufacturer defects, no receipt needed. Applies to Mall & Official Mall products.",
         "price": "Add for only {price}",
         "add": "Add plan",
-        "added": "Added"
+        "added": "Added",
+        "pricePerOrder": "{price}/order"
       },
       "summary": {
         "title": "Order summary",
@@ -508,12 +572,28 @@
           "appliedDone": "Applied",
           "unavailable": "Unavailable",
           "close": "Close",
-          "expires": "Exp: {date}"
+          "expires": "Exp: {date}",
+          "shopTitle": "Choose a voucher from {shop}",
+          "discount": "{amount} off",
+          "minOrder": "Min. order {amount}",
+          "shortfall": "Add {amount} more to use this code"
         }
       },
       "empty": "No items to checkout",
       "loading": "Loading checkout…",
       "qrPayment": {
+        "expiredLabel": "Expired",
+        "orderProgress": "Order {current}/{total}",
+        "codCta": "Cash on delivery (COD)",
+        "pendingConfirmation": "ZaloPay has not confirmed the payment yet. Finish paying in the app, then try again.",
+        "actionError": "Could not process the request. Try again later.",
+        "missingCodeTitle": "Missing order code",
+        "missingCodeMessage": "No order to pay was found. Check your Orders page.",
+        "goToOrders": "View my orders",
+        "loadErrorTitle": "Could not load payment details",
+        "loadErrorMessage": "Something went wrong while loading the QR code. Try again.",
+        "qrUnavailableTitle": "QR code not available",
+        "qrUnavailableMessage": "The payment code for this order is not ready yet. Try again in a few minutes.",
         "title": "Scan the code to pay",
         "zaloPayBadge": "ZaloPay",
         "vietQrBadge": "VietQR",
@@ -531,9 +611,7 @@
         "copySuccess": "Transaction code copied",
         "copyError": "Failed to copy code",
         "totalLabel": "Grand total ({count} orders):",
-        "savingsLabel": "Save 50k",
-        "detailsTitle": "Details of {count} combined orders",
-        "scanOnce": "1 scan",
+        "detailsTitle": "Order details ({count})",
         "expiryAlert": "If not completed before the timer ends, {count} orders will be cancelled and Flash Sale stock will be returned.",
         "completedCta": "I have completed payment",
         "completedToast": "Payment received. Redirecting to your order...",
@@ -558,6 +636,12 @@
         "title": "Order placed successfully!",
         "subtitle": "Thank you! {count} orders have been sent to the shops and are being prepared for delivery.",
         "paidBadge": "Paid",
+        "codBadge": "Cash on delivery",
+        "paymentMethodCod": "Cash on delivery (COD)",
+        "codPendingTitle": "Order not confirmed yet",
+        "codPendingMessage": "Your COD order has not been confirmed yet. Check your Orders page.",
+        "goToOrders": "View my orders",
+        "redirectingToPayment": "This order is not paid yet. Redirecting to payment...",
         "codeLabel": "Code:",
         "paymentMethodZaloPay": "ZaloPay QR",
         "totalLabel": "Grand total",
@@ -1062,6 +1146,11 @@
     }
   },
   "orders": {
+    "detail": {
+      "paymentPaid": "Paid",
+      "paymentPending": "Awaiting payment",
+      "paymentCodOnDelivery": "Pay on delivery"
+    },
     "pageTitle": "My orders",
     "breadcrumbHome": "Home",
     "breadcrumbAccount": "My account",

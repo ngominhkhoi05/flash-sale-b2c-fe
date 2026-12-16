@@ -73,9 +73,8 @@ describe("Flash Sale Reservation API", () => {
             addressId: 15,
             quantity: 1,
           },
-          headers: expect.objectContaining({
-            "X-Idempotency-Key": "test-uuid-123",
-          }),
+          // Batch A #15: BE đọc header "Idempotency-Key" (spec live).
+          headers: { "Idempotency-Key": "test-uuid-123" },
         })
       );
       expect(result).toEqual(mockReservationResponse);

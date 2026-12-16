@@ -14,13 +14,13 @@
  *
  * Mobile: stacks to single column.
  *
- * Real-time: countdown ticks down from `order.expiresAt` (server time,
- * rule §8 mục 1). Polling for payment status is OUT OF SCOPE here —
- * the parent page owns that (and will be added in the next phase).
+ * Real-time: countdown ticks down from `order.expiresAt` theo giờ server
+ * (`serverOffsetMs`, rule §8 mục 1) và gọi `onExpire` khi hết hạn.
+ * Polling trạng thái thanh toán do parent (`QrPaymentPageContent`) đảm nhiệm.
  */
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -37,6 +37,14 @@ interface QrPaymentModuleProps {
   onComplete: () => void;
   /** Called khi user click "Thanh toán khi nhận hàng (COD)". */
   onSelectCod?: () => void;
+  /** Độ lệch giờ server (ms): serverNow = Date.now() + serverOffsetMs (docs/CLAUDE.md §8.1). */
+  serverOffsetMs?: number;
+  /** Gọi 1 lần khi hết `expiresAt` theo giờ server. */
+  onExpire?: () => void;
+  /** Giỏ nhiều shop thanh toán lần lượt: đơn thứ `current` / `total`. */
+  progress?: { current: number; total: number };
+  /** Khoá CTA khi parent đang xử lý (chống bấm đúp). */
+  busy?: boolean;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -63,9 +71,11 @@ function ringOffset(percentLeft: number): number {
 function QrCodeFrame({
   qrCodeUrl,
   expired,
+  t,
 }: {
   qrCodeUrl: string;
   expired: boolean;
+  t: ReturnType<typeof useTranslations>;
 }) {
   return (
     <div className="relative w-[240px] h-[240px] bg-surface-container-lowest p-3 rounded-xl shadow-md flex items-center justify-center">
@@ -82,13 +92,13 @@ function QrCodeFrame({
           className="absolute inset-3 flex flex-col items-center justify-center rounded-lg bg-surface-container-lowest/90 backdrop-blur-sm text-center gap-1"
         >
           <MaterialSymbol name="alarm_off" size="[40px]" className="text-error" />
-          <span className="font-semibold text-sm text-error">Hết hạn</span>
+          <span className="font-semibold text-sm text-error">{t("expiredLabel")}</span>
         </div>
       ) : (
         <>
           <Image
             src={qrCodeUrl}
-            alt="Mã QR ZaloPay"
+            alt={t("qrAlt")}
             width={216}
             height={216}
             className="w-full h-full rounded-lg object-contain bg-white"
@@ -167,25 +177,41 @@ function CircularCountdown({
 
 // ─── Main component ──────────────────────────────────────────────────────
 
-export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentModuleProps) {
+export function QrPaymentModule({
+  order,
+  onComplete,
+  onSelectCod,
+  serverOffsetMs = 0,
+  onExpire,
+  progress,
+  busy = false,
+}: QrPaymentModuleProps) {
   const t = useTranslations("storefront.checkout.qrPayment");
 
-  // Tính msLeft dựa trên expiresAt (server time) – rule §8 mục 1.
+  // msLeft theo giờ server: Date.now() + offset (docs/CLAUDE.md §8.1, Batch E #26).
   const targetMs = useMemo(
     () => new Date(order.expiresAt).getTime(),
     [order.expiresAt],
   );
   const [mounted, setMounted] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now() + serverOffsetMs);
   const msLeft = targetMs - now;
   // Tránh hydration mismatch: chỉ render expired overlay sau khi đã mounted trên client
   const expired = mounted && msLeft <= 0;
 
   useEffect(() => {
     setMounted(true);
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    setNow(Date.now() + serverOffsetMs);
+    const id = setInterval(() => setNow(Date.now() + serverOffsetMs), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [serverOffsetMs]);
+
+  const expiredNotifiedRef = useRef(false);
+  useEffect(() => {
+    if (!expired || expiredNotifiedRef.current) return;
+    expiredNotifiedRef.current = true;
+    onExpire?.();
+  }, [expired, onExpire]);
 
   const handleCopyOrderCode = async () => {
     try {
@@ -202,10 +228,10 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      toast.success("Đã sao chép mã giao dịch");
+      toast.success(t("copySuccess"));
     } catch (err) {
       console.error("[qr] copy order code failed", err);
-      toast.error("Không thể sao chép mã");
+      toast.error(t("copyError"));
     }
   };
 
@@ -240,6 +266,15 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
               {t("title")}
             </h1>
 
+            {progress && progress.total > 1 && (
+              <p
+                className="font-semibold text-primary text-label-md mb-3"
+                data-testid="qr-order-progress"
+              >
+                {t("orderProgress", progress)}
+              </p>
+            )}
+
             <CircularCountdown msLeft={msLeft} t={t} />
 
             <p
@@ -249,7 +284,7 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
               {t("heldFor", { time: formatCountdown(msLeft) })}
             </p>
 
-            <QrCodeFrame qrCodeUrl={order.qrCodeUrl} expired={expired} />
+            <QrCodeFrame qrCodeUrl={order.qrCodeUrl} expired={expired} t={t} />
 
             <p className="text-on-surface-variant text-center mt-3 mb-4 text-body-sm">
               {t("bankSupport")}
@@ -330,29 +365,19 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
                 <span className="text-on-surface-variant text-body-md">
                   {totalLabel}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-secondary font-semibold text-label-sm">
-                  {t("savingsLabel")}
-                </span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-bold text-primary text-display-lg tabular-nums">
                   {formatVND(order.amount)}
                 </span>
-                <span className="text-on-surface-variant text-body-sm line-through">
-                  {formatVND(order.amount + 50_000)}
-                </span>
               </div>
             </div>
 
-            {/* Combined order details */}
+            {/* Order details (QR hiện tại chỉ cho 1 đơn — thanh toán lần lượt) */}
             <div className="mb-5">
               <div className="flex items-center justify-between mb-2.5">
                 <span className="font-semibold text-on-surface text-label-lg">
                   {t("detailsTitle", { count: order.shopOrders.length })}
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed/40 text-primary font-semibold text-label-sm">
-                  <MaterialSymbol name="bolt" size="[14px]" />
-                  {t("scanOnce")}
                 </span>
               </div>
               <div className="space-y-3">
@@ -425,13 +450,13 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
                 className="w-full py-3 px-4 rounded-lg font-semibold text-label-lg transition-all shadow-sm flex items-center justify-center gap-2 bg-[#0284C7] text-white hover:bg-sky-700 active:scale-[0.98]"
               >
                 <MaterialSymbol name="open_in_new" size="[20px]" />
-                <span>Mở ứng dụng ZaloPay</span>
+                <span>{t("openApp")}</span>
               </a>
             )}
             <button
               type="button"
               onClick={onComplete}
-              disabled={expired}
+              disabled={expired || busy}
               data-testid="qr-completed-button"
               className={cn(
                 "w-full py-3 px-4 rounded-lg font-semibold text-label-lg transition-all shadow-sm flex items-center justify-center gap-2",
@@ -447,7 +472,7 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
               <button
                 type="button"
                 onClick={onSelectCod}
-                disabled={expired}
+                disabled={expired || busy}
                 data-testid="qr-cod-button"
                 className={cn(
                   "w-full py-2.5 px-4 rounded-lg font-semibold text-label-md transition-all border border-outline-variant flex items-center justify-center gap-2",
@@ -456,7 +481,7 @@ export function QrPaymentModule({ order, onComplete, onSelectCod }: QrPaymentMod
                 )}
               >
                 <MaterialSymbol name="local_shipping" size="[18px]" />
-                <span>Thanh toán khi nhận hàng (COD)</span>
+                <span>{t("codCta")}</span>
               </button>
             )}
             <a

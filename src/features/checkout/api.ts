@@ -15,7 +15,9 @@
  * NOTE: Backend has NO separate /checkout endpoints. Cart IS the checkout
  * snapshot. Payment method is NOT in submit body — ZaloPay handles it.
  */
+import Decimal from "decimal.js";
 import { apiFetch } from "@/lib/api";
+import { formatVND } from "@/lib/format";
 import type {
   Address,
   ApplyVoucherResponse,
@@ -27,20 +29,25 @@ import type {
   Voucher,
 } from "./types";
 
-// ─── Backend DTO types (matching Swagger 2026-10-18) ────────────────────────
+// ─── Backend DTO types (matching live spec docs/api-research/swagger.json, 2026-12-16) ──
 
+/** CartItemResponse. */
 interface BackendCartItem {
   id: number;
-  variantId: number;
   productId: number;
+  variantId: number;
+  sku?: string;
   productName: string;
   variantName: string;
   imageUrl: string;
   price: number;
-  quantity: number;
-  subtotal: number;
   /** Thêm trong Swagger 2026-10-17: stock tồn kho của variant (M.4). */
   stockQuantity?: number;
+  quantity: number;
+  /** Batch A #13: spec dùng `itemSubtotal` (không phải `subtotal`). */
+  itemSubtotal: number;
+  storeId?: number;
+  storeName?: string;
 }
 
 interface BackendCartStoreGroup {
@@ -70,30 +77,46 @@ interface BackendCartResponse {
   totalAmount?: number;
   /** Thêm trong Swagger 2026-10-17: tổng cuối (subtotal + ship - discount). Optional. */
   grandTotal?: number;
+  /** BE-4 (chờ BE, handoff 2026-12-16): phí VibeCare/đơn. Vắng = chưa hỗ trợ. */
+  vibeCareFeePerOrder?: number;
 }
 
+/** AddressResponse (Batch A #11). */
 interface BackendAddress {
   id: number;
-  recipientName: string;
+  contactName: string;
   phone: string;
   province: string;
   district: string;
   ward: string;
-  street: string;
+  detailAddress: string;
+  latitude?: number;
+  longitude?: number;
   isDefault: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
+/**
+ * VoucherResponse (Batch A #12).
+ * Giá trị live (xác minh 2026-12-16): discountType ∈ FIXED | FIXED_AMOUNT |
+ * PERCENT (PERCENT thang 0–100); status ACTIVE (BE còn INACTIVE/EXPIRED).
+ */
 interface BackendVoucher {
   id: number;
   code: string;
-  label: string;
-  description: string;
-  discountAmount?: number;
-  discountPercent?: number;
-  maxDiscount?: number;
-  minOrderValue?: number;
-  startDate?: string;
-  endDate?: string;
+  storeId?: number | null;
+  discountType: string;
+  discountValue: number;
+  minOrderAmount?: number | null;
+  maxDiscountAmount?: number | null;
+  totalQuantity?: number | null;
+  usedQuantity?: number | null;
+  userUsageLimit?: number | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  status: string;
+  createdAt?: string;
 }
 
 /**
@@ -120,32 +143,35 @@ interface BackendVoucherCalculation {
   finalAmount: number;
 }
 
+/** OrderItemResponse (Batch A #14). */
 interface BackendOrderItem {
   id: number;
   variantId: number;
+  flashSaleItemId?: number | null;
   productName: string;
   variantName: string;
   imageUrl: string;
-  price: number;
+  priceAtPurchase: number;
   quantity: number;
-  subtotal: number;
+  itemSubtotal: number;
 }
 
+/** OrderResponse — subset FE dùng (Batch A #14). */
 interface BackendOrder {
   id: number;
   orderCode: string;
   storeId: number;
   storeName: string;
   status: string;
-  paymentStatus: string;
+  paymentMethod?: string | null;
+  paymentStatus: string | null;
   items: BackendOrderItem[];
-  subtotal: number;
-  shippingFee: number;
-  discountAmount: number;
+  subtotalAmount: number;
+  voucherDiscountAmount: number;
   totalAmount: number;
-  paymentUrl?: string;
-  qrCodeUrl?: string;
-  paymentExpiry?: string;
+  paymentUrl?: string | null;
+  qrCodeUrl?: string | null;
+  expiresAt?: string | null;
 }
 
 // ─── Adapters ──────────────────────────────────────────────────────────────
@@ -153,9 +179,9 @@ interface BackendOrder {
 function adaptAddress(a: BackendAddress): Address {
   return {
     id: a.id,
-    recipientName: a.recipientName,
+    recipientName: a.contactName,
     phone: a.phone,
-    street: a.street,
+    street: a.detailAddress,
     ward: a.ward,
     district: a.district,
     city: a.province,
@@ -172,7 +198,7 @@ function adaptCartItem(i: BackendCartItem): CheckoutItem {
     imageUrl: i.imageUrl,
     price: i.price,
     quantity: i.quantity,
-    itemSubtotal: i.subtotal,
+    itemSubtotal: i.itemSubtotal,
   };
 }
 
@@ -194,30 +220,50 @@ function adaptVoucher(
   v: BackendVoucher,
   scope: "SHOP" | "PLATFORM" = "PLATFORM",
 ): Voucher {
-  const endDate = v.endDate ? new Date(v.endDate) : null;
-  const hasExpired = endDate ? endDate < new Date() : false;
+  const endDate = v.endTime ? new Date(v.endTime) : null;
+  const isPercent = v.discountType?.toUpperCase() === "PERCENT";
+  const maxDiscount = v.maxDiscountAmount ?? undefined;
+
+  // Thứ tự ưu tiên: BE tắt/hết hạn → quá endTime → hết lượt.
+  // Live: voucher quá endTime vẫn trả status ACTIVE → phải tự xét endTime.
+  const beStatus = v.status?.toUpperCase();
+  let status: NonNullable<Voucher["status"]> = "ACTIVE";
+  if (beStatus === "EXPIRED") status = "EXPIRED";
+  else if (beStatus !== "ACTIVE") status = "DISABLED";
+  else if (endDate && endDate < new Date()) status = "EXPIRED";
+  else if (
+    v.totalQuantity != null &&
+    v.usedQuantity != null &&
+    v.usedQuantity >= v.totalQuantity
+  )
+    status = "EXHAUSTED";
+  const isDisabled = status !== "ACTIVE";
 
   let discountLabel = "";
-  if (v.discountAmount) {
-    discountLabel = `${v.discountAmount.toLocaleString("vi-VN")}₫`;
-  } else if (v.discountPercent) {
-    discountLabel = `${(v.discountPercent * 100).toFixed(0)}%`;
-    if (v.maxDiscount) {
-      discountLabel += ` (tối đa ${v.maxDiscount.toLocaleString("vi-VN")}₫)`;
+  if (isPercent) {
+    // PERCENT thang 0–100 (vd 10 = 10%) — không nhân 100.
+    discountLabel = `${new Decimal(v.discountValue).toString()}%`;
+    if (maxDiscount) {
+      discountLabel += ` (tối đa ${formatVND(maxDiscount)})`;
     }
+  } else if (v.discountValue) {
+    discountLabel = formatVND(v.discountValue);
   }
 
   return {
     id: v.id,
     code: v.code,
-    label: v.label,
-    shortDescription: v.description,
+    // VoucherResponse không có label/description → hiển thị mã.
+    label: v.code,
     scope,
-    discountAmount: v.discountAmount,
-    discountPercent: v.discountPercent,
-    maxDiscount: v.maxDiscount,
-    minOrderValue: v.minOrderValue,
-    expiresAt: v.endDate,
+    discountAmount: isPercent ? undefined : v.discountValue,
+    // Domain FE: phân số (0.1 = 10%).
+    discountPercent: isPercent
+      ? new Decimal(v.discountValue).div(100).toNumber()
+      : undefined,
+    maxDiscount,
+    minOrderValue: v.minOrderAmount ?? undefined,
+    expiresAt: v.endTime ?? undefined,
     expiresAtLabel: endDate
       ? endDate.toLocaleDateString("vi-VN", {
           day: "2-digit",
@@ -225,10 +271,12 @@ function adaptVoucher(
           year: "numeric",
         })
       : undefined,
-    status: hasExpired ? "EXPIRED" : "ACTIVE",
+    status,
     discountLabel,
-    isDisabled: hasExpired,
-    disabledReason: hasExpired ? "Mã đã hết hạn" : undefined,
+    isDisabled,
+    // Chỉ giữ chuỗi cũ cho EXPIRED; trạng thái khác để component tự fallback
+    // (không thêm text hard-code mới — i18n.mdc).
+    disabledReason: status === "EXPIRED" ? "Mã đã hết hạn" : undefined,
   };
 }
 
@@ -239,10 +287,11 @@ function adaptOrderResponse(
   // Primary order = the one with the highest amount (first in list)
   const primary = orders[0] ?? orders[0];
   return {
-    orderCode: orders.map((o) => o.orderCode).join(", "),
-    paymentUrl: primary?.paymentUrl,
-    qrCodeUrl: primary?.qrCodeUrl,
-    expiresAt: primary?.paymentExpiry,
+    // Batch A #14: nối "," không khoảng trắng (consumer split(",")).
+    orderCode: orders.map((o) => o.orderCode).join(","),
+    paymentUrl: primary?.paymentUrl ?? undefined,
+    qrCodeUrl: primary?.qrCodeUrl ?? undefined,
+    expiresAt: primary?.expiresAt ?? undefined,
     status:
       paymentMethod === "COD"
         ? ("PENDING_PAYMENT" as const)
@@ -250,6 +299,11 @@ function adaptOrderResponse(
           ? ("PAID" as const)
           : ("PENDING_PAYMENT" as const),
     orderIds: orders.map((o) => o.id),
+    orders: orders.map((o) => ({
+      id: o.id,
+      orderCode: o.orderCode,
+      status: o.status,
+    })),
   };
 }
 
@@ -285,6 +339,7 @@ function adaptCartToCheckout(
     paymentMethod,
     totalItems: cart.totalItems,
     totalOrders: shopGroups.length,
+    vibeCareFeePerOrder: cart.vibeCareFeePerOrder ?? 0,
   };
 }
 
@@ -315,9 +370,7 @@ export async function getPlatformVouchers(): Promise<Voucher[]> {
     "/api/v1/vouchers/platform",
   );
   const list = Array.isArray(res) ? res : res.data;
-  return list.map((v) =>
-    adaptVoucher({ ...v, label: v.label || v.description }, "PLATFORM"),
-  );
+  return list.map((v) => adaptVoucher(v, "PLATFORM"));
 }
 
 /**
@@ -328,9 +381,7 @@ export async function getShopVouchers(storeId: number): Promise<Voucher[]> {
     `/api/v1/vouchers/store/${storeId}`,
   );
   const list = Array.isArray(res) ? res : res.data;
-  return list.map((v) =>
-    adaptVoucher({ ...v, label: v.label || v.description }, "SHOP"),
-  );
+  return list.map((v) => adaptVoucher(v, "SHOP"));
 }
 
 /**
@@ -394,8 +445,9 @@ export async function applyVoucher(input: {
       {
         id: calc.voucherId,
         code: calc.code,
-        label: calc.code,
-        description: calc.code,
+        discountType: "FIXED",
+        discountValue: calc.discountAmount,
+        status: "ACTIVE",
       },
       input.storeId ? "SHOP" : "PLATFORM",
     ),
@@ -421,9 +473,10 @@ export async function applyVoucher(input: {
  * `items[]` → BE trả 400 do `items` là required. Fix: caller phải truyền
  * `items` trong `shopSelections`, FE build sang `items[]` cho mỗi storeOrder.
  *
- * Bug #3 (2026-10-18): Swagger `CreateOrderRequest` không có
- * `platformVoucherCode` ở top-level. Drop field này khỏi body (voucher sàn
- * nếu có sẽ được BE xử lý riêng hoặc qua storeOrders — chờ BE confirm).
+ * Batch D (2026-12-16): `platformVoucherCode`, `storeOrders[].buyerNote`,
+ * `storeOrders[].vibeCare` chưa có ở BE (handoff
+ * docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md). Chỉ gửi khi
+ * caller truyền — caller chỉ truyền khi cờ tương ứng bật (feature-flags.ts).
  */
 export async function submitOrder(
   payload: SubmitOrderRequest,
@@ -436,12 +489,18 @@ export async function submitOrder(
       quantity: it.quantity,
     })),
     voucherCode: s.shopVoucherCode,
+    // Batch D: field BE chưa có (handoff 2026-12-16) — chỉ gửi khi caller truyền.
+    ...(s.buyerNote ? { buyerNote: s.buyerNote } : {}),
+    ...(s.vibeCare ? { vibeCare: true } : {}),
   }));
 
   const body = {
     shippingAddressId: payload.addressId,
     storeOrders,
     paymentMethod: payload.paymentMethod,
+    ...(payload.platformVoucherCode
+      ? { platformVoucherCode: payload.platformVoucherCode }
+      : {}),
   };
 
   const res = await apiFetch<BackendOrder[]>(
@@ -449,8 +508,9 @@ export async function submitOrder(
     {
       method: "POST",
       json: body,
+      // Batch A #15: BE đọc header "Idempotency-Key".
       headers: {
-        "X-Idempotency-Key": idempotencyKey,
+        "Idempotency-Key": idempotencyKey,
       },
     },
   );

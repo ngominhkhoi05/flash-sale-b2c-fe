@@ -4,6 +4,7 @@
  */
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/components/ui/material-symbol";
 import type { PaymentMethod } from "@/features/checkout";
@@ -14,33 +15,41 @@ interface CheckoutPaymentMethodCardProps {
   disabled?: boolean;
 }
 
+type PaymentCardKey =
+  | "zaloPay"
+  | "zaloPayDesc"
+  | "zaloPayHint"
+  | "recommended"
+  | "cod"
+  | "codDesc"
+  | "codHint";
+
+/** Nhãn lấy từ `storefront.checkout.paymentCard` (vi/en). */
 const OPTIONS: Array<{
   value: PaymentMethod;
-  label: string;
+  labelKey: PaymentCardKey;
   icon: MaterialSymbolName;
   iconClassName: string;
-  description: string;
-  highlight?: string;
-  hint?: string;
+  descriptionKey: PaymentCardKey;
+  highlightKey?: PaymentCardKey;
+  hintKey?: PaymentCardKey;
 }> = [
   {
     value: "ZALOPAY",
-    label: "ZaloPay – Quét mã QR",
+    labelKey: "zaloPay",
     icon: "qr_code_2",
     iconClassName: "text-primary",
-    description:
-      "Quét 1 mã QR duy nhất để thanh toán tất cả các đơn hàng nhanh chóng, hoàn tiền tức thì nếu hủy.",
-    highlight: "Khuyên dùng",
-    hint: "Hỗ trợ Napas / Visa / MasterCard",
+    descriptionKey: "zaloPayDesc",
+    highlightKey: "recommended",
+    hintKey: "zaloPayHint",
   },
   {
     value: "COD",
-    label: "Thanh toán khi nhận hàng (COD)",
+    labelKey: "cod",
     icon: "payments",
     iconClassName: "text-on-surface-variant",
-    description:
-      "Thanh toán tiền mặt cho nhân viên giao hàng khi nhận từng kiện. Vui lòng chuẩn bị đúng số tiền.",
-    hint: "Phí thu hộ: 0₫",
+    descriptionKey: "codDesc",
+    hintKey: "codHint",
   },
 ];
 
@@ -49,6 +58,7 @@ export function CheckoutPaymentMethodCard({
   onChange,
   disabled = false,
 }: CheckoutPaymentMethodCardProps) {
+  const t = useTranslations("storefront.checkout.paymentCard");
   return (
     <div
       className="w-full bg-white rounded-xl p-5 shadow-sm border border-slate-200/80 flex flex-col gap-4"
@@ -62,12 +72,12 @@ export function CheckoutPaymentMethodCard({
             className="text-primary"
           />
           <h3 className="font-semibold text-base text-on-surface">
-            Phương thức thanh toán
+            {t("title")}
           </h3>
         </div>
         <div className="hidden sm:flex items-center gap-1 text-xs text-secondary">
           <MaterialSymbol name="security" size="base" />
-          <span>Bảo mật 100% qua ZaloPay & PCI-DSS</span>
+          <span>{t("secure")}</span>
         </div>
       </div>
 
@@ -128,22 +138,22 @@ export function CheckoutPaymentMethodCard({
                         !isActive && "font-semibold",
                       )}
                     >
-                      {option.label}
+                      {t(option.labelKey)}
                     </span>
                   </div>
                 </div>
-                {option.highlight && (
+                {option.highlightKey && (
                   <span className="bg-secondary text-on-secondary font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full">
-                    {option.highlight}
+                    {t(option.highlightKey)}
                   </span>
                 )}
               </div>
 
               <p className="font-normal text-xs text-on-surface-variant pl-8">
-                {option.description}
+                {t(option.descriptionKey)}
               </p>
 
-              {option.hint && (
+              {option.hintKey && (
                 <div className="pl-8 pt-1 flex items-center gap-2">
                   <span
                     className={cn(
@@ -153,7 +163,7 @@ export function CheckoutPaymentMethodCard({
                         : "text-on-surface-variant",
                     )}
                   >
-                    {option.hint}
+                    {t(option.hintKey)}
                   </span>
                 </div>
               )}

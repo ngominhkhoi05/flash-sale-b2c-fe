@@ -242,3 +242,55 @@ describe("OrderDetailClient — success state", () => {
     expect(screen.getByRole("button", { name: /Mua lại/i })).toBeDisabled();
   });
 });
+
+describe("OrderDetailClient — trạng thái thanh toán COD", () => {
+  const codOrder = (status: string, paymentStatus = "PENDING") => ({
+    ...mockOrder,
+    status,
+    paymentStatus,
+    paymentMethod: "COD",
+  });
+
+  beforeEach(() => {
+    mockUseOrderPayment.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+  });
+
+  it("COD đã xác nhận nhưng chưa thu tiền → không hiện 'Thành công'", () => {
+    mockUseOrderById.mockReturnValue({
+      data: codOrder("CONFIRMED"),
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+    render(<OrderDetailClient orderId={ORDER_ID} />);
+    expect(screen.queryByText("paymentPaid")).not.toBeInTheDocument();
+    expect(screen.getAllByText("paymentCodOnDelivery").length).toBeGreaterThan(0);
+  });
+
+  it("COD đã giao xong (COMPLETED) → thanh toán thành công", () => {
+    mockUseOrderById.mockReturnValue({
+      data: codOrder("COMPLETED"),
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+    render(<OrderDetailClient orderId={ORDER_ID} />);
+    expect(screen.getAllByText("paymentPaid").length).toBeGreaterThan(0);
+  });
+
+  it("ZaloPay đã xác nhận → thanh toán thành công", () => {
+    mockUseOrderById.mockReturnValue({
+      data: { ...mockOrder, status: "CONFIRMED", paymentStatus: "SUCCESS" },
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+    render(<OrderDetailClient orderId={ORDER_ID} />);
+    expect(screen.getAllByText("paymentPaid").length).toBeGreaterThan(0);
+  });
+});

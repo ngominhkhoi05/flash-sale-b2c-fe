@@ -14,8 +14,8 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { useOrderSuccessByCode } from "./hooks";
-import { getOrdersByCode } from "./api";
+import { useConfirmOrders, useOrderSuccessByCode } from "./hooks";
+import { getConfirmOrders, getOrdersByCode } from "./api";
 import type { OrderSuccessView } from "./types";
 
 // Mock api module
@@ -24,6 +24,7 @@ vi.mock("./api", async () => {
   return {
     ...actual,
     getOrdersByCode: vi.fn(),
+    getConfirmOrders: vi.fn(),
   };
 });
 
@@ -109,5 +110,19 @@ describe("useOrderSuccessByCode", () => {
     );
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeInstanceOf(Error);
+  });
+});
+
+// ─── Batch E #19 — useConfirmOrders polling có điều kiện dừng ────────────────
+
+describe("useConfirmOrders — refetchInterval option", () => {
+  it("passes latest data to refetchInterval so caller can stop polling", async () => {
+    const data = { orders: [], serverOffsetMs: 0 };
+    vi.mocked(getConfirmOrders).mockResolvedValue(data);
+    const interval = vi.fn(() => false as const);
+    renderHook(() => useConfirmOrders("FS-A", { refetchInterval: interval }), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(interval).toHaveBeenCalledWith(data));
   });
 });

@@ -10,12 +10,19 @@ import {
   getOrdersByCode,
   getOrderFailedDetailByCode,
   getOrderExpiredDetailByCode,
+  getConfirmOrders,
   type GetOrdersParams,
   type BackendOrderDetail,
 } from "./api";
 import { submitReview } from "./review-api";
+import { confirmCodPayment } from "@/features/checkout/payment.api";
 import type { ReviewInput } from "./schemas/review";
-import type { OrderSuccessView, OrderFailedView, OrderExpiredView } from "./types";
+import type {
+  ConfirmOrdersData,
+  OrderSuccessView,
+  OrderFailedView,
+  OrderExpiredView,
+} from "./types";
 
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
@@ -211,3 +218,40 @@ export type {
   OrderFailedVoucherWarning,
   OrderExpiredView,
 } from "./types";
+
+// ─── Batch C (2026-12-16) — trang xác nhận đơn Flash Sale ────────────────────
+
+/**
+ * useConfirmOrders – đơn giữ chỗ theo orderCode (CSV) + offset giờ server.
+ * `refetchInterval(data)` (Batch E #19): caller trả số ms để polling tiếp hoặc
+ * `false` để dừng (trạng thái terminal / hết hạn).
+ */
+export function useConfirmOrders(
+  orderCode: string,
+  options?: {
+    refetchInterval?: (data: ConfirmOrdersData | undefined) => number | false;
+  },
+) {
+  const interval = options?.refetchInterval;
+  return useQuery<ConfirmOrdersData>({
+    queryKey: [...orderKeys.all, "confirm", orderCode] as const,
+    queryFn: () => getConfirmOrders(orderCode),
+    enabled: orderCode.length > 0,
+    refetchInterval: interval ? (query) => interval(query.state.data) : false,
+  });
+}
+
+/**
+ * useConfirmCodPayments – xác nhận COD cho mọi đơn
+ * (POST /orders/{id}/payment/cod từng `orderId`).
+ */
+export function useConfirmCodPayments() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderIds: number[]) =>
+      Promise.all(orderIds.map((id) => confirmCodPayment(id))),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
+    },
+  });
+}

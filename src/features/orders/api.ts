@@ -11,6 +11,7 @@
  * - Trả về DTO khớp với backend
  */
 
+import Decimal from "decimal.js";
 import { apiFetch } from "@/lib/api";
 
 // ─── Backend Response Types ────────────────────────────────────────────────────
@@ -156,10 +157,50 @@ export async function getOrders(
 export async function getOrderById(
   orderId: number
 ): Promise<BackendOrderDetail> {
-  return apiFetch<BackendOrderDetail>(
-    `/api/v1/orders/${orderId}`,
-    { method: "GET" }
-  );
+  const raw = await apiFetch<RawOrderDetail>(`/api/v1/orders/${orderId}`, {
+    method: "GET",
+  });
+  return normalizeOrderDetail(raw);
+}
+
+/**
+ * Shape `OrderResponse` BE thật trả cho `GET /orders/{id}`: địa chỉ phẳng
+ * (`recipientName`, `recipientPhone`, `shippingAddressText`) và
+ * `subtotalAmount` / `voucherDiscountAmount` / `platformVoucherDiscountAmount`.
+ * Các field cũ (`shippingAddress`, `subtotal`, `discountAmount`) giữ để tương thích.
+ */
+type RawOrderDetail = Partial<BackendOrderDetail> &
+  Pick<BackendOrderDetail, "id" | "orderCode" | "status" | "totalAmount"> & {
+    recipientName?: string | null;
+    recipientPhone?: string | null;
+    shippingAddressText?: string | null;
+    subtotalAmount?: number | null;
+    voucherDiscountAmount?: number | null;
+    platformVoucherDiscountAmount?: number | null;
+  };
+
+function normalizeOrderDetail(raw: RawOrderDetail): BackendOrderDetail {
+  const shippingAddress: BackendOrderAddress = raw.shippingAddress ?? {
+    recipientName: raw.recipientName ?? "",
+    phone: raw.recipientPhone ?? "",
+    fullAddress: raw.shippingAddressText ?? "",
+    province: "",
+    district: "",
+    ward: "",
+    detailAddress: "",
+  };
+  const discountAmount =
+    raw.discountAmount ??
+    new Decimal(raw.voucherDiscountAmount ?? 0)
+      .plus(raw.platformVoucherDiscountAmount ?? 0)
+      .toNumber();
+  return {
+    ...raw,
+    shippingAddress,
+    subtotal: raw.subtotal ?? raw.subtotalAmount ?? 0,
+    discountAmount,
+    shippingFee: raw.shippingFee ?? 0,
+  } as BackendOrderDetail;
 }
 
 /**
@@ -191,7 +232,9 @@ export async function cancelOrderById(
 
 import {
   adaptOrdersToSuccessView,
+  type ConfirmOrdersData,
   type OrderExpiredView,
+  type OrderResponse,
   type OrderFailedView,
   type OrderSuccessView,
 } from "./types";
@@ -211,7 +254,7 @@ export async function getOrdersByCode(
     return adaptOrdersToSuccessView([]);
   }
 
-  const details = await apiFetch<BackendOrderDetail[]>(
+  const details = await apiFetch<OrderResponse[]>(
     "/api/v1/orders/by-codes",
     {
       method: "GET",
@@ -251,4 +294,27 @@ export async function updateOrderPaymentMethod(
     method: "PATCH",
     json: { paymentMethod },
   });
+}
+
+/**
+ * GET /api/v1/orders/by-codes?codes=... – dữ liệu trang xác nhận đơn Flash Sale.
+ * Đọc `timestamp` của envelope để tính offset giờ server (docs/CLAUDE.md §8.1).
+ */
+export async function getConfirmOrders(
+  orderCode: string
+): Promise<ConfirmOrdersData> {
+  const codes = orderCode
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  let serverOffsetMs = 0;
+  const orders = await apiFetch<OrderResponse[]>("/api/v1/orders/by-codes", {
+    method: "GET",
+    query: { codes: codes.join(",") },
+    onServerTime: (serverTime) => {
+      const parsed = Date.parse(serverTime);
+      if (!Number.isNaN(parsed)) serverOffsetMs = parsed - Date.now();
+    },
+  });
+  return { orders: Array.isArray(orders) ? orders : [], serverOffsetMs };
 }

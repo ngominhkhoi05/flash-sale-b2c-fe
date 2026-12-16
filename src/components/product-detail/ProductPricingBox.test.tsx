@@ -207,4 +207,21 @@ describe("ProductPricingBox – flash variant", () => {
       screen.getByText(/Mỗi khách hàng chỉ được mua tối đa 2 sản phẩm/)
     ).toBeInTheDocument();
   });
+
+  // Batch B #22 (2026-12-16): ActiveFlashSaleDto không có userPurchaseLimit →
+  // không truyền maxQtyPerUser thì KHÔNG hiện ghi chú (tránh số hard-code).
+  it("hides max qty note when maxQtyPerUser is not provided", () => {
+    const { maxQtyPerUser: _omit, ...flashWithoutLimit } = FLASH;
+    void _omit;
+    renderWithIntl(
+      <ProductPricingBox
+        variant="flash"
+        minPrice={89000}
+        originalPrice={159000}
+        discountPercent={44}
+        flashSale={flashWithoutLimit}
+      />
+    );
+    expect(screen.queryByText(/chỉ được mua tối đa/)).toBeNull();
+  });
 });

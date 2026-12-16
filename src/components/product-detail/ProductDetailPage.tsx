@@ -6,14 +6,16 @@
  *   - `selectedSize`: size hiện tại (mặc định = size đầu tiên KHÔNG disabled)
  *   - `quantity`: số lượng (mặc định = 1)
  *
- * Auto-select variant: nếu product có flashSale active → dùng variant "flash",
- * ngược lại dùng variant "standard". KHÔNG có switcher UI.
+ * Auto-select variant: nếu VARIANT đang chọn có flash sale đang diễn ra
+ * (slotStatus ACTIVE + trong khung giờ) → mode "flash" ("Mua ngay" sang
+ * /flash-sale/{itemId}, ẩn "Thêm giỏ" + stepper), ngược lại "standard".
+ * KHÔNG có switcher UI.
  *
  * Layout: 2-col desktop (1/3 gallery + 2/3 sidebar),
  * stack 1-col trên mobile.
  *
  * Updated 2026-10-18 — align với BE `ProductDetailResponse`:
- *   - `flashSale` (singular) → `flashSales: ActiveFlashSaleDto[]`. Pick `flashSales[0]`.
+ *   - `flashSale` (singular) → `flashSales: ActiveFlashSaleDto[]`. Pick qua `pickActiveFlashSale`.
  *   - `specs.sku` (FE-only) → KHÔNG truyền sku xuống ProductHeaderInfo (BE không trả).
  *   - `minPrice`/`maxPrice` (nullable) → defensive khi null.
  */
@@ -188,15 +190,26 @@ function totalStockCount(product: ProductDetail): number {
 }
 
 /**
- * Pick flash sale ACTIVE đầu tiên, hoặc fallback slot gần nhất.
- * BE `slotStatus` là string — chấp nhận "ACTIVE" / "ONGOING" / fallback first.
+ * Flash sale record đang diễn ra cho `variantId`, hoặc null.
+ *
+ * Batch B #2 (2026-12-16): chỉ coi là flash khi `slotStatus === "ACTIVE"`
+ * (giá trị BE thật: UPCOMING | ACTIVE | ENDED — không có "ONGOING") VÀ
+ * `nowMs ∈ [slotStartTime, slotEndTime)`. KHÔNG fallback sang phiên UPCOMING/ENDED.
  */
-function pickActiveFlashSale(
+export function pickActiveFlashSale(
   flashSales: ActiveFlashSaleDto[],
+  variantId: number | undefined,
+  nowMs: number,
 ): ActiveFlashSaleDto | null {
-  if (flashSales.length === 0) return null;
-  const active = flashSales.find((f) => f.slotStatus === "ACTIVE");
-  return active ?? flashSales[0] ?? null;
+  if (variantId === undefined) return null;
+  return (
+    flashSales.find((f) => {
+      if (f.variantId !== variantId || f.slotStatus !== "ACTIVE") return false;
+      const start = Date.parse(f.slotStartTime);
+      const end = Date.parse(f.slotEndTime);
+      return nowMs >= start && nowMs < end;
+    }) ?? null
+  );
 }
 
 /**
@@ -235,13 +248,9 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
   const t = useTranslations("productDetail");
   const tErr = useTranslations("error");
 
-  // BE shape: flashSales[] (Active). Pick first ACTIVE, fallback first.
-  const activeFlashSale = useMemo(
-    () => pickActiveFlashSale(product.flashSales),
-    [product.flashSales],
-  );
-  const isFlashSale = activeFlashSale !== null;
-  const variant: "standard" | "flash" = isFlashSale ? "flash" : "standard";
+  // Mốc thời gian lúc mount để so với khung giờ slot (lazy init — giữ render thuần).
+  // Nguồn chính vẫn là `slotStatus` do BE quyết định; khung giờ chỉ là lớp phòng hờ.
+  const [nowMs] = useState(() => Date.now());
 
   // Tier variation configs: nguồn chân lý lấy trực tiếp từ BE tierVariationConfigs
   const tierConfigs = useMemo(() => deriveTierConfigs(product), [product]);
@@ -351,6 +360,13 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
   }
 
   async function handleBuyNow() {
+    // Batch B #1 (2026-12-16): variant đang Flash Sale → sang trang flash item
+    // (luồng reserve chuẩn: Idempotency-Key + userPurchaseLimit + tự xử lý login).
+    // KHÔNG addToCart vì giỏ hàng tính giá thường.
+    if (currentVariantFlashSale) {
+      router.push(`${ROUTES.FLASH_SALE}/${currentVariantFlashSale.itemId}`);
+      return;
+    }
     if (!requireAuthOrRedirect("buyNow")) return;
     if (!effectiveVariant) {
       toast.error(t("toast.variantNotAvailable"));
@@ -407,6 +423,12 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
 
   const currentVariant = variantForCurrent ?? effectiveVariant;
 
+  // Flash sale ĐANG DIỄN RA của variant đang chọn (Batch B #2), hoặc null.
+  const currentVariantFlashSale = useMemo(
+    () => pickActiveFlashSale(product.flashSales, currentVariant?.id, nowMs),
+    [product.flashSales, currentVariant?.id, nowMs],
+  );
+
   const effectiveSize =
     Object.entries(selectedOptions).find(([name]) => /size|kích/i.test(name))?.[1] ??
     selectedSize;
@@ -416,9 +438,9 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
     currentVariant && !currentVariant.isDisabled
       ? currentVariant.stockQuantity
       : totalStockCount(product);
-  // BE không trả `maxQtyPerUser` cho product detail → tạm default 2.
-  const flashMaxQty = activeFlashSale ? 2 : 2;
-  const maxQty = isFlashSale ? flashMaxQty : currentStock;
+  // Batch B #22: bỏ giới hạn hard-code 2. Variant flash mua ở /flash-sale/{itemId}
+  // (giới hạn thật lấy từ `userPurchaseLimit`), nên ở đây chỉ chặn theo tồn kho.
+  const maxQty = currentStock;
 
   // Clamp quantity theo effective maxQty — dùng event handler wrapper thay vì effect.
   function clampQuantity(qty: number, cap: number) {
@@ -550,22 +572,9 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
       ? "outOfStock"
       : "canPurchase";
 
-  // Flash sale record tương ứng với variant đang chọn (nếu có)
-  const currentVariantFlashSale = useMemo(() => {
-    if (!currentVariant) return activeFlashSale;
-    return (
-      product.flashSales.find(
-        (f) =>
-          f.variantId === currentVariant.id &&
-          (f.slotStatus === "ACTIVE" || f.slotStatus === "ONGOING")
-      ) ??
-      product.flashSales.find((f) => f.variantId === currentVariant.id) ??
-      null
-    );
-  }, [currentVariant, product.flashSales, activeFlashSale]);
-
-  const activeFlashForCurrent = currentVariantFlashSale ?? (currentVariant ? null : activeFlashSale);
+  const activeFlashForCurrent = currentVariantFlashSale;
   const isCurrentVariantInFlashSale = activeFlashForCurrent !== null;
+  // Giá, CTA và stepper đều theo variant đang chọn (không theo cả sản phẩm).
   const pricingVariant: "standard" | "flash" = isCurrentVariantInFlashSale ? "flash" : "standard";
 
   // Pricing for box:
@@ -640,7 +649,7 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
                     endsAt: activeFlashForCurrent.slotEndTime,
                     soldStock: 0, // BE không trả soldStock ở product detail
                     totalStock: activeFlashForCurrent.stockAvailable,
-                    maxQtyPerUser: flashMaxQty,
+                    // Batch B #22: ActiveFlashSaleDto không có userPurchaseLimit → không truyền.
                   }
                 : null
             }
@@ -665,18 +674,22 @@ export function ProductDetailPage({ product, initialVariantId }: ProductDetailPa
             }}
           />
 
-          {/* Section 6: Quantity stepper */}
-          <ProductQuantityStepper
-            value={safeQuantity}
-            max={Math.max(1, maxQty)}
-            stockCount={currentStock}
-            onChange={setQuantity}
-          />
+          {/* Section 6: Quantity stepper — ẩn khi variant đang Flash Sale
+              (Batch B: số lượng chọn ở trang /flash-sale/{itemId}). */}
+          {!isCurrentVariantInFlashSale && (
+            <ProductQuantityStepper
+              value={safeQuantity}
+              max={Math.max(1, maxQty)}
+              stockCount={currentStock}
+              onChange={setQuantity}
+            />
+          )}
 
           {/* Section 7: CTA buttons — disable khi không có giá hoặc hết hàng
-              (Subplan B 2026-10-18: truyền `disabledReason` để tooltip đúng lý do). */}
+              (Subplan B 2026-10-18: truyền `disabledReason` để tooltip đúng lý do).
+              Batch B #1: mode theo variant đang chọn; flash mode ẩn "Thêm giỏ". */}
           <ProductCtaButtons
-            mode={variant}
+            mode={pricingVariant}
             disabledReason={ctaDisabledReason}
             isAddingToCart={pendingAction === "addToCart"}
             isBuyingNow={pendingAction === "buyNow"}

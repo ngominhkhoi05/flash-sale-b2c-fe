@@ -2,9 +2,20 @@
  * Tests for CheckoutPaymentMethodCard.
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { NextIntlClientProvider } from "next-intl";
+import viMessages from "@/../messages/vi.json";
 import { CheckoutPaymentMethodCard } from "./CheckoutPaymentMethodCard";
+
+function render(ui: ReactElement) {
+  return rtlRender(
+    <NextIntlClientProvider locale="vi" messages={viMessages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+}
 
 describe("CheckoutPaymentMethodCard", () => {
   it("hiển thị 2 phương thức ZaloPay và COD", () => {
@@ -13,6 +24,13 @@ describe("CheckoutPaymentMethodCard", () => {
     );
     expect(screen.getByText("ZaloPay – Quét mã QR")).toBeInTheDocument();
     expect(screen.getByText("Thanh toán khi nhận hàng (COD)")).toBeInTheDocument();
+  });
+
+  it("mô tả ZaloPay đúng luồng thanh toán lần lượt từng đơn (không còn '1 mã QR duy nhất')", () => {
+    render(<CheckoutPaymentMethodCard value="ZALOPAY" onChange={() => {}} />);
+    const zalo = screen.getByTestId("payment-option-ZALOPAY");
+    expect(zalo).not.toHaveTextContent(/1 mã QR duy nhất/);
+    expect(zalo).toHaveTextContent(/lần lượt từng đơn/);
   });
 
   it("đánh dấu option đang active", () => {

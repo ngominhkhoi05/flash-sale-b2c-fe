@@ -26,6 +26,7 @@ export const paymentEndpoints = {
     `/api/v1/orders/${orderId}/payment/zalopay`,
   queryZalopay: (orderId: number) =>
     `/api/v1/orders/${orderId}/payment/zalopay/query`,
+  confirmCod: (orderId: number) => `/api/v1/orders/${orderId}/payment/cod`,
   queryZalopayByCode: (orderCode: string) =>
     `/api/v1/orders/by-code/${encodeURIComponent(orderCode)}/payment/zalopay/query`,
 } as const;
@@ -137,6 +138,24 @@ export async function confirmCodPaymentByCode(
 ): Promise<PaymentResponse> {
   const res = await apiFetch<PaymentResponse | ApiResponse<PaymentResponse>>(
     `/api/v1/orders/by-code/${encodeURIComponent(orderCode)}/payment/cod`,
+    { method: "POST" },
+  );
+  return extractPaymentResponse(res);
+}
+
+/**
+ * POST /api/v1/orders/{orderId}/payment/cod
+ *
+ * Xác nhận thanh toán COD cho 1 đơn (spec live). Đơn nhiều shop → gọi cho
+ * từng `orderId`. Thay cho PATCH /payment-method (Batch C #4).
+ *
+ * @throws {ApiError}
+ */
+export async function confirmCodPayment(
+  orderId: number,
+): Promise<PaymentResponse> {
+  const res = await apiFetch<PaymentResponse | ApiResponse<PaymentResponse>>(
+    paymentEndpoints.confirmCod(orderId),
     { method: "POST" },
   );
   return extractPaymentResponse(res);

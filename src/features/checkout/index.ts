@@ -9,6 +9,7 @@ export type {
   ApplyVoucherResponse,
   SubmitOrderRequest,
   OrderSubmitResponse,
+  SubmittedOrder,
   QrOrderDetail,
 } from "./types";
 export type {
@@ -44,7 +45,12 @@ export {
   useApplyVoucherMutation,
   useSubmitOrderMutation,
   useOrderForQr,
+  CodConfirmationError,
 } from "./hooks";
+export { computeCheckoutTotals } from "./totals";
+export type { CheckoutTotals } from "./totals";
+export { getCheckoutFeatureFlags } from "./feature-flags";
+export type { CheckoutFeatureFlags } from "./feature-flags";
 export {
   paymentKeys,
   useCreateZaloPayPayment,
