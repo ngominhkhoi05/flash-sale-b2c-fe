@@ -191,7 +191,9 @@ export async function cancelOrderById(
 
 import {
   adaptOrdersToSuccessView,
+  type ConfirmOrdersData,
   type OrderExpiredView,
+  type OrderResponse,
   type OrderFailedView,
   type OrderSuccessView,
 } from "./types";
@@ -251,4 +253,27 @@ export async function updateOrderPaymentMethod(
     method: "PATCH",
     json: { paymentMethod },
   });
+}
+
+/**
+ * GET /api/v1/orders/by-codes?codes=... – dữ liệu trang xác nhận đơn Flash Sale.
+ * Đọc `timestamp` của envelope để tính offset giờ server (docs/CLAUDE.md §8.1).
+ */
+export async function getConfirmOrders(
+  orderCode: string
+): Promise<ConfirmOrdersData> {
+  const codes = orderCode
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  let serverOffsetMs = 0;
+  const orders = await apiFetch<OrderResponse[]>("/api/v1/orders/by-codes", {
+    method: "GET",
+    query: { codes: codes.join(",") },
+    onServerTime: (serverTime) => {
+      const parsed = Date.parse(serverTime);
+      if (!Number.isNaN(parsed)) serverOffsetMs = parsed - Date.now();
+    },
+  });
+  return { orders: Array.isArray(orders) ? orders : [], serverOffsetMs };
 }

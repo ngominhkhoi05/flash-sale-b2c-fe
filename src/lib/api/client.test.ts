@@ -288,3 +288,50 @@ describe("RefreshToken & Auto-refresh on 401", () => {
   });
 });
 
+
+// Batch C (2026-12-16) — server time offset cho countdown giữ chỗ (docs/CLAUDE.md §8.1).
+describe("apiFetch – onServerTime", () => {
+  it("gọi onServerTime với timestamp của envelope và vẫn trả data", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:8080";
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: true, data: { ok: 1 }, timestamp: "2026-12-16T10:00:00Z" }),
+        { status: 200 }
+      )
+    ) as unknown as typeof fetch;
+    const mod = await loadApi();
+    const onServerTime = vi.fn();
+
+    const res = await mod.apiFetch<{ ok: number }>("/api/v1/x", { onServerTime });
+
+    expect(res).toEqual({ ok: 1 });
+    expect(onServerTime).toHaveBeenCalledWith("2026-12-16T10:00:00Z");
+  });
+
+  it("không gọi onServerTime khi envelope không có timestamp", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:8080";
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: 1 } }), { status: 200 })
+    ) as unknown as typeof fetch;
+    const mod = await loadApi();
+    const onServerTime = vi.fn();
+
+    await mod.apiFetch("/api/v1/x", { onServerTime });
+
+    expect(onServerTime).not.toHaveBeenCalled();
+  });
+
+  it("không gửi onServerTime xuống fetch init", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:8080";
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: null }), { status: 200 })
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const mod = await loadApi();
+
+    await mod.apiFetch("/api/v1/x", { onServerTime: () => undefined });
+
+    const init = fetchMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(init).not.toHaveProperty("onServerTime");
+  });
+});

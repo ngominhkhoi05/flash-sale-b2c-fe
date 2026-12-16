@@ -78,13 +78,15 @@
 
 | # | Trạng thái | Lỗi | Vị trí | Hướng sửa (chờ user duyệt) | Test |
 |---|---|---|---|---|---|
-| 3 | ⬜ | **Thanh toán thẻ tín dụng giả**: validate thẻ ở FE → PATCH `payment-method=CREDIT_CARD` → toast "Thanh toán thành công". Spec không có cổng thẻ | `ConfirmOrderContent.tsx:57`, `:230-262`, `:405-470` | **Đề xuất:** gỡ option CREDIT_CARD (hoặc disable "Sắp ra mắt"), xoá form nhập thẻ/CVV (không thu thập dữ liệu thẻ) | Test: không render option/inputs thẻ; không thể submit CREDIT_CARD |
-| 4 | ⬜ | COD gọi `PATCH /orders/{id}/payment-method` thay vì **`POST /orders/{id}/payment/cod`** → đơn có thể kẹt `PENDING_PAYMENT` rồi hết hạn | `ConfirmOrderContent.tsx:254` | Gọi `confirmCodPayment(orderId)` (thêm vào `payment.api.ts` nếu chưa có, endpoint `POST /api/v1/orders/{id}/payment/cod`) cho từng đơn; thành công → `/checkout/success` | Test: COD gọi đúng endpoint/method; lỗi → toast, không điều hướng |
-| 16 | ⬜ | Đọc `orders[0].shippingAddress.{recipientName,fullAddress,phone}` — không tồn tại | `ConfirmOrderContent.tsx:115-127` | Dùng field phẳng `recipientName`, `recipientPhone`, `shippingAddressText` của `OrderResponse` | Test render địa chỉ từ order |
-| 17 | ⬜ | Đổi địa chỉ chỉ đổi giao diện; đơn đã chốt địa chỉ lúc reserve. UI còn ưu tiên sổ địa chỉ thay vì địa chỉ thật của đơn | `ConfirmOrderContent.tsx:106-128`, `:200-222` | **Đề xuất:** hiển thị **địa chỉ của đơn** (read-only). Nếu muốn chọn địa chỉ → chọn **trước** khi reserve (trang `/flash-sale/[id]` gửi `addressId`). Không có API đổi địa chỉ đơn | Test: hiển thị địa chỉ đơn, không có nút đổi gây hiểu lầm |
-| 18 | ⬜ | Thiếu countdown giữ chỗ (`expiresAt`) + nút huỷ giữ chỗ | `ConfirmOrderContent.tsx` | Countdown theo `expiresAt` (dùng server time offset — `websocket-realtime.mdc`/`flash-sale-payment.mdc`), hết hạn → `/checkout/expired?orderCode=`; nút huỷ → `DELETE /flash-sales/reservations/{orderCode}` (`cancelReservation` đã có) | Hook/component test countdown + cancel |
+| 3 | ✅ | **Thanh toán thẻ tín dụng giả**: validate thẻ ở FE → PATCH `payment-method=CREDIT_CARD` → toast "Thanh toán thành công". Spec không có cổng thẻ | `ConfirmOrderContent.tsx:57`, `:230-262`, `:405-470` | **Đề xuất:** gỡ option CREDIT_CARD (hoặc disable "Sắp ra mắt"), xoá form nhập thẻ/CVV (không thu thập dữ liệu thẻ) | Test: không render option/inputs thẻ; không thể submit CREDIT_CARD |
+| 4 | ✅ | COD gọi `PATCH /orders/{id}/payment-method` thay vì **`POST /orders/{id}/payment/cod`** → đơn có thể kẹt `PENDING_PAYMENT` rồi hết hạn | `ConfirmOrderContent.tsx:254` | Gọi `confirmCodPayment(orderId)` (thêm vào `payment.api.ts` nếu chưa có, endpoint `POST /api/v1/orders/{id}/payment/cod`) cho từng đơn; thành công → `/checkout/success` | Test: COD gọi đúng endpoint/method; lỗi → toast, không điều hướng |
+| 16 | ✅ | Đọc `orders[0].shippingAddress.{recipientName,fullAddress,phone}` — không tồn tại | `ConfirmOrderContent.tsx:115-127` | Dùng field phẳng `recipientName`, `recipientPhone`, `shippingAddressText` của `OrderResponse` | Test render địa chỉ từ order |
+| 17 | ✅ | Đổi địa chỉ chỉ đổi giao diện; đơn đã chốt địa chỉ lúc reserve. UI còn ưu tiên sổ địa chỉ thay vì địa chỉ thật của đơn | `ConfirmOrderContent.tsx:106-128`, `:200-222` | **Đề xuất:** hiển thị **địa chỉ của đơn** (read-only). Nếu muốn chọn địa chỉ → chọn **trước** khi reserve (trang `/flash-sale/[id]` gửi `addressId`). Không có API đổi địa chỉ đơn | Test: hiển thị địa chỉ đơn, không có nút đổi gây hiểu lầm |
+| 18 | ✅ | Thiếu countdown giữ chỗ (`expiresAt`) + nút huỷ giữ chỗ | `ConfirmOrderContent.tsx` | Countdown theo `expiresAt` (dùng server time offset — `websocket-realtime.mdc`/`flash-sale-payment.mdc`), hết hạn → `/checkout/expired?orderCode=`; nút huỷ → `DELETE /flash-sales/reservations/{orderCode}` (`cancelReservation` đã có) | Hook/component test countdown + cancel |
 
 > Phụ: component đang gọi `apiFetch` trực tiếp (`:84`, `:95`, `:192`) — vi phạm `api-data.mdc`. Chuyển sang hook trong `features/` **chỉ khi** đụng tới đoạn đó; không refactor lan man.
+
+> **Batch C — quyết định user 2026-12-16:** #3 gỡ hẳn CREDIT_CARD (không giữ option disabled). #17 confirm hiển thị địa chỉ của đơn (read-only, từ API đơn), reserve vẫn dùng địa chỉ mặc định (không thêm chọn địa chỉ ở `/flash-sale/[id]`). #18 server time: thêm option `onServerTime` (tương thích ngược) vào `apiFetch` để đọc `timestamp` của envelope → offset. **Mở rộng scope (user duyệt):** sửa luôn bug `/checkout` (`CheckoutPageContent.tsx`) dùng `mockCheckoutData` khi đang tải/lỗi và chốt `selectedAddress = mockAddresses[0]` không cập nhật khi API về → địa chỉ chỉ lấy từ API (commit riêng, item **C-extra**).
 
 ### Batch D — Trang checkout giỏ hàng (`/checkout`) — làm SAU khi A merge
 
@@ -140,7 +142,7 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 | Q2 | Voucher sàn gửi ở đâu trong `CreateOrderRequest`? (hiện chỉ có `storeOrders[].voucherCode`) | D#6 | ⬜ |
 | Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ⬜ |
 | Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ⬜ |
-| Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ⬜ |
+| Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ➖ Không cần cho C#4: Batch C bỏ hẳn PATCH, COD dùng `POST /orders/{id}/payment/cod` (spec live). Câu hỏi vẫn mở nếu nơi khác dùng PATCH. |
 | Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ✅ Voucher (live 2026-12-16, phiên đăng nhập): `discountType` ∈ `FIXED` \| `FIXED_AMOUNT` \| `PERCENT` (PERCENT thang 0–100); `status` thấy `ACTIVE`; voucher quá `endTime` vẫn `ACTIVE`. ✅ `slotStatus` (Batch B, live `GET /flash-sales/slots` + source BE): `UPCOMING` \| `ACTIVE` \| `ENDED` — KHÔNG có `ONGOING` |
 
 ---

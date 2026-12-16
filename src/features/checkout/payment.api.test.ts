@@ -238,3 +238,23 @@ describe("payment.api — queryZaloPayPayment", () => {
     );
   });
 });
+
+// Batch C (2026-12-16) — #4: COD xác nhận qua POST /orders/{id}/payment/cod.
+describe("confirmCodPayment", () => {
+  it("POST /api/v1/orders/{id}/payment/cod và unwrap PaymentResponse", async () => {
+    const { confirmCodPayment } = await import("./payment.api");
+    mockApiFetch.mockResolvedValueOnce({ id: 5, orderId: 42, paymentMethod: "COD", status: "PENDING" });
+
+    const res = await confirmCodPayment(42);
+
+    expect(mockApiFetch).toHaveBeenCalledWith("/api/v1/orders/42/payment/cod", { method: "POST" });
+    expect(res).toMatchObject({ orderId: 42, paymentMethod: "COD" });
+  });
+
+  it("ném lỗi khi API lỗi", async () => {
+    const { confirmCodPayment } = await import("./payment.api");
+    mockApiFetch.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(confirmCodPayment(42)).rejects.toThrow("boom");
+  });
+});

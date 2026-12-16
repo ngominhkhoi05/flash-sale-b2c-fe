@@ -10,7 +10,11 @@
  * - orders: 1 row / shop, hiển thị tóm tắt trong breakdown card
  */
 
-import type { BackendOrderAddress, BackendOrderDetail } from "./api";
+import type {
+  BackendOrderAddress,
+  BackendOrderDetail,
+  BackendOrderItem,
+} from "./api";
 
 /** Tóm tắt 1 đơn trong OrderSuccessView. */
 export interface OrderSuccessRow {
@@ -219,4 +223,37 @@ export function adaptOrdersToExpiredView(
     expiredAt: orders[0]?.cancelledAt ?? new Date().toISOString(),
     holdDurationMinutes: options?.holdDurationMinutes ?? 5,
   };
+}
+
+// ─── Batch C (2026-12-16) — OrderResponse phẳng (spec live) ────────────────
+
+/**
+ * Subset `OrderResponse` (spec live `docs/api-research/openapi-index.md`) mà
+ * trang xác nhận đơn Flash Sale dùng. Địa chỉ là field PHẲNG
+ * (`recipientName`, `recipientPhone`, `shippingAddressText`).
+ */
+export interface OrderResponse {
+  id: number;
+  orderCode: string;
+  storeId: number;
+  storeName: string;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  shippingAddressText: string | null;
+  subtotalAmount: number;
+  voucherDiscountAmount: number | null;
+  totalAmount: number;
+  status: string;
+  paymentMethod: string | null;
+  paymentStatus: string | null;
+  /** Hạn giữ chỗ / thanh toán (ISO, backend). */
+  expiresAt: string | null;
+  items: BackendOrderItem[];
+}
+
+/** Dữ liệu trang `/checkout/confirm`: đơn + độ lệch giờ server. */
+export interface ConfirmOrdersData {
+  orders: OrderResponse[];
+  /** serverTime - Date.now() (ms) lúc nhận response; 0 nếu BE không trả timestamp. */
+  serverOffsetMs: number;
 }
