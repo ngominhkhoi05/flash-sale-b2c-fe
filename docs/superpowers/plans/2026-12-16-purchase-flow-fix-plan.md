@@ -92,15 +92,17 @@
 
 | # | Trạng thái | Lỗi | Vị trí | Hướng sửa (chờ user/BE) | Test |
 |---|---|---|---|---|---|
-| 5 | ⬜ | COD: đặt đơn xong sang success, không gọi `/payment/cod` | `CheckoutPageContent.tsx:254-258` | **Phụ thuộc BE (Q1)**. Nếu BE không tự confirm khi `paymentMethod=COD` → sau `submitOrder` gọi `POST /orders/{id}/payment/cod` cho mọi `orderIds` | Test luồng COD |
-| 6 | ⬜ | Voucher sàn trừ trên UI nhưng không gửi BE (`CreateOrderRequest` không có field) → tổng hiển thị < số tiền thật | `checkout/api.ts:435-445`, `CheckoutPageContent.tsx:162-169` | **Phụ thuộc BE (Q2)**. Trong lúc chờ: ẩn chọn voucher sàn, hoặc không trừ vào tổng | Test: grandTotal FE == tổng `totalAmount` BE trả về |
-| 7 | ⬜ | Phí VibeCare 15.000₫/shop cộng vào tổng nhưng không gửi BE | `CheckoutPageContent.tsx:166` | **Đề xuất:** gỡ khỏi tổng (hoặc ẩn banner) cho tới khi BE hỗ trợ | Test grandTotal |
-| 23 | ⬜ | Đặt đơn lỗi chỉ `console.error`, không toast | `CheckoutPageContent.tsx:259-261` | Toast qua `error.<CODE>` (i18n.mdc mục 8) | Test hiển thị toast khi ApiError |
-| 24 | ⬜ | Voucher shop không áp được (`appliedShopVoucher` không bao giờ được set) | `CheckoutPageContent.tsx`, `CheckoutShopCard.tsx` | Nối picker voucher shop → `applyVoucher({storeId})` → set vào group → gửi `storeOrders[].voucherCode` | Test áp voucher shop |
-| 25 | ⬜ | `buyerNote` bị bỏ (BE không có field) | `CheckoutPageContent.tsx:220-224` | **Đề xuất:** ẩn ô ghi chú cho tới khi BE có field (hỏi user) | — |
-| 15b | ⬜ | Idempotency key sinh mới mỗi lần bấm (vô dụng chống double submit) | `CheckoutPageContent.tsx:250-252` | Sinh 1 key/lần mở trang (useRef), reset khi đổi giỏ; disable nút khi `isPending` | Test double-click chỉ gọi 1 lần |
+| 5 | ✅ | COD: đặt đơn xong sang success, không gọi `/payment/cod` | `CheckoutPageContent.tsx:254-258` | **Phụ thuộc BE (Q1)**. Nếu BE không tự confirm khi `paymentMethod=COD` → sau `submitOrder` gọi `POST /orders/{id}/payment/cod` cho mọi `orderIds` | Test luồng COD |
+| 6 | ✅ | Voucher sàn trừ trên UI nhưng không gửi BE (`CreateOrderRequest` không có field) → tổng hiển thị < số tiền thật | `checkout/api.ts:435-445`, `CheckoutPageContent.tsx:162-169` | **Phụ thuộc BE (Q2)**. Trong lúc chờ: ẩn chọn voucher sàn, hoặc không trừ vào tổng | Test: grandTotal FE == tổng `totalAmount` BE trả về |
+| 7 | ✅ | Phí VibeCare 15.000₫/shop cộng vào tổng nhưng không gửi BE | `CheckoutPageContent.tsx:166` | **Đề xuất:** gỡ khỏi tổng (hoặc ẩn banner) cho tới khi BE hỗ trợ | Test grandTotal |
+| 23 | ✅ | Đặt đơn lỗi chỉ `console.error`, không toast | `CheckoutPageContent.tsx:259-261` | Toast qua `error.<CODE>` (i18n.mdc mục 8) | Test hiển thị toast khi ApiError |
+| 24 | ✅ | Voucher shop không áp được (`appliedShopVoucher` không bao giờ được set) | `CheckoutPageContent.tsx`, `CheckoutShopCard.tsx` | Nối picker voucher shop → `applyVoucher({storeId})` → set vào group → gửi `storeOrders[].voucherCode` | Test áp voucher shop |
+| 25 | ✅ | `buyerNote` bị bỏ (BE không có field) | `CheckoutPageContent.tsx:220-224` | **Đề xuất:** ẩn ô ghi chú cho tới khi BE có field (hỏi user) | — |
+| 15b | ✅ | Idempotency key sinh mới mỗi lần bấm (vô dụng chống double submit) | `CheckoutPageContent.tsx:250-252` | Sinh 1 key/lần mở trang (useRef), reset khi đổi giỏ; disable nút khi `isPending` | Test double-click chỉ gọi 1 lần |
 
 > Tiền: dùng `decimal.js` cho phép cộng/trừ tổng (rule AGENTS "Tiền"), không `Number` + float.
+
+> **Batch D — quyết định user 2026-12-16/17:** BE được hỏi qua source `flash-sale-b2c-UTC2` + spec live (Q1, Q2 mục 4). Lập yêu cầu BE `docs/handoffs/2026-12-16-fe-request-be-checkout-contract.md` (BE-1..BE-5). FE "đợi sẵn": #5 FE gọi `/payment/cod` cho đơn còn `PENDING_PAYMENT` (tự bỏ qua khi BE đã `CONFIRMED`); #6/#7/#25 ẩn sau cờ `NEXT_PUBLIC_CHECKOUT_{PLATFORM_VOUCHER,VIBECARE,BUYER_NOTE}` (mặc định `false`, không cộng/trừ vào tổng). `/checkout` bỏ hẳn mock (`useMockData`, voucher mock). **Thứ tự:** user cho làm D trước E (E vẫn ⬜) → chưa merge `origin/dev`.
 
 ### Batch E — Trang QR + Success
 
@@ -138,8 +140,8 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 
 | # | Câu hỏi | Ảnh hưởng | Trả lời |
 |---|---|---|---|
-| Q1 | `POST /orders/checkout` với `paymentMethod=COD` có tự chuyển đơn sang `CONFIRMED` không, hay FE phải gọi `POST /orders/{id}/payment/cod`? | D#5 | ⬜ |
-| Q2 | Voucher sàn gửi ở đâu trong `CreateOrderRequest`? (hiện chỉ có `storeOrders[].voucherCode`) | D#6 | ⬜ |
+| Q1 | `POST /orders/checkout` với `paymentMethod=COD` có tự chuyển đơn sang `CONFIRMED` không, hay FE phải gọi `POST /orders/{id}/payment/cod`? | D#5 | ✅ (source BE + spec live 2026-12-16) **Không** — `createOrders` để `PENDING_PAYMENT` + TTL 300s; chỉ `confirmCodPayment` chuyển `CONFIRMED` → FE phải gọi `/payment/cod` từng đơn. Đã đề xuất BE tự confirm (handoff BE-1). |
+| Q2 | Voucher sàn gửi ở đâu trong `CreateOrderRequest`? (hiện chỉ có `storeOrders[].voucherCode`) | D#6 | ✅ (source BE + spec live) Không có field riêng; chỉ qua `storeOrders[].voucherCode` (1 mã/đơn shop, tính trên subtotal 1 shop, gửi nhiều shop bị trừ lượt N lần). Đã đề xuất `platformVoucherCode` (handoff BE-2); FE ẩn sau cờ. |
 | Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ⬜ |
 | Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ⬜ |
 | Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ➖ Không cần cho C#4: Batch C bỏ hẳn PATCH, COD dùng `POST /orders/{id}/payment/cod` (spec live). Câu hỏi vẫn mở nếu nơi khác dùng PATCH. |
