@@ -56,10 +56,13 @@ describe("FlashSaleUpcomingSection", () => {
     expect(buttons).toHaveLength(3);
   });
 
-  it("renders product names", () => {
+  it("renders product names and disabled 'Xem tất cả'", () => {
     render(<FlashSaleUpcomingSection slot={upcomingSlot} items={items} />);
     expect(screen.getByText("Tai nghe Bluetooth")).toBeInTheDocument();
     expect(screen.getByText("Chuột gaming")).toBeInTheDocument();
     expect(screen.getByText("Bàn phím cơ")).toBeInTheDocument();
+    const seeAll = screen.getByText(/xem tất cả/i).closest("[aria-disabled='true']");
+    expect(seeAll).toBeInTheDocument();
+    expect(seeAll?.className).toContain("opacity-50");
   });
 });

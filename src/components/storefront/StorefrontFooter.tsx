@@ -26,7 +26,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
-import { ROUTES, MAINTENANCE_FEATURE_CODES } from "@/lib/constants";
 
 /** Payment gateway labels (display strings; no enum mapping needed). */
 const PAYMENT_METHODS = ["Visa", "Mastercard", "MoMo", "ZaloPay", "VNPay", "COD"] as const;
@@ -167,22 +166,22 @@ export function StorefrontFooter() {
                 {tf("qrPlaceholder")}
               </div>
               <div className="flex flex-col gap-1.5">
-                <Link
-                  href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.APP_STORE)}
-                  className="px-3 py-1.5 bg-surface-container hover:bg-surface-container-high text-on-surface rounded text-label-sm cursor-pointer transition-colors flex items-center gap-1.5"
+                <span
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="px-3 py-1.5 bg-surface-container text-on-surface rounded text-label-sm opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1.5"
                 >
                   <MaterialSymbol name="phone_iphone" size="[16px]" label="iOS" />
                   {tf("appStore")}
-                </Link>
-                <Link
-                  href={ROUTES.MAINTENANCE(
-                    MAINTENANCE_FEATURE_CODES.GOOGLE_PLAY,
-                  )}
-                  className="px-3 py-1.5 bg-surface-container hover:bg-surface-container-high text-on-surface rounded text-label-sm cursor-pointer transition-colors flex items-center gap-1.5"
+                </span>
+                <span
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="px-3 py-1.5 bg-surface-container text-on-surface rounded text-label-sm opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1.5"
                 >
                   <MaterialSymbol name="android" size="[16px]" label="Android" />
                   {tf("googlePlay")}
-                </Link>
+                </span>
               </div>
             </div>
             <div className="mt-2">

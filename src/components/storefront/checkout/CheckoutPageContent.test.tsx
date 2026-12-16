@@ -134,4 +134,17 @@ describe("CheckoutPageContent (Subplan C 2026-10-18)", () => {
     const retryBtn = screen.getByRole("button", { name: /Thử lại|Retry/ });
     expect(retryBtn).toBeInTheDocument();
   });
+
+  it("disables VibeCare toggle and buyer note input (unreleased)", () => {
+    mockUseCheckout.mockReturnValue({
+      data: HAS_ITEMS,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    withWrapper(<CheckoutPageContent />);
+    expect(screen.getByTestId("vibecare-toggle")).toBeDisabled();
+    const firstNote = screen.getByTestId(`buyer-note-${HAS_ITEMS.shopGroups[0].storeId}`);
+    expect(firstNote).toBeDisabled();
+  });
 });

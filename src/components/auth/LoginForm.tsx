@@ -206,21 +206,26 @@ export function LoginForm() {
 
       {/* Remember me + Quên mật khẩu */}
       <div className="flex items-center justify-between pt-1">
-        <label className="flex cursor-pointer select-none items-center gap-2">
+        <label
+          title="Tính năng sắp ra mắt"
+          className="flex cursor-not-allowed select-none items-center gap-2 opacity-50"
+        >
           <input
             type="checkbox"
+            disabled
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
-            className="h-4 w-4 cursor-pointer rounded text-primary accent-primary focus:ring-0"
+            className="h-4 w-4 cursor-not-allowed rounded text-primary accent-primary focus:ring-0"
           />
           <span className="text-sm text-on-surface">{t('rememberMe')}</span>
         </label>
-        <Link
-          href="/forgot-password"
-          className="text-sm font-semibold text-primary transition-colors hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+        <span
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
+          className="text-sm font-semibold text-primary opacity-50 cursor-not-allowed pointer-events-none select-none rounded"
         >
           {t('forgotPassword')}
-        </Link>
+        </span>
       </div>
 
       {/* Primary submit */}

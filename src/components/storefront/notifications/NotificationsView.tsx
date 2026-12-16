@@ -213,12 +213,14 @@ export function NotificationsView() {
 
               <button
                 type="button"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
                 onClick={() => {
                   setAllRead(true);
                   toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
                 }}
-                disabled={unreadCount === 0}
-                className="px-3.5 py-1.5 rounded-lg border border-outline-variant/50 text-xs font-semibold text-on-surface hover:bg-surface-container-low disabled:opacity-50 cursor-pointer self-start sm:self-auto"
+                className="px-3.5 py-1.5 rounded-lg border border-outline-variant/50 text-xs font-semibold text-on-surface opacity-50 cursor-not-allowed pointer-events-none self-start sm:self-auto"
               >
                 Đánh dấu tất cả đã đọc ({unreadCount})
               </button>

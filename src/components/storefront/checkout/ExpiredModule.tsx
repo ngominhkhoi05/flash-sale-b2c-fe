@@ -159,12 +159,13 @@ export function ExpiredModule({ order }: ExpiredModuleProps) {
           data-testid="expired-help-footer"
         >
           <span>{t("helpPrompt")}</span>
-          <a
-            href="#"
-            className="text-primary hover:underline font-semibold text-label-md"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="text-primary font-semibold text-label-md opacity-50 cursor-not-allowed pointer-events-none select-none"
           >
             {t("helpCta")}
-          </a>
+          </span>
         </div>
       </div>
     </section>

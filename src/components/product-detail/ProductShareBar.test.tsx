@@ -58,12 +58,20 @@ describe("ProductShareBar", () => {
     expect(writeSpy).toHaveBeenCalled();
   });
 
-  it("renders 3 share icon buttons (Facebook, Messenger, Copy link)", () => {
+  it("renders 3 share icon buttons (Facebook & Messenger disabled, Copy link enabled) and disabled wishlist", () => {
     renderWithIntl(
       <ProductShareBar likedCount="(1,4k)" />,
     );
-    expect(screen.getByLabelText("Facebook")).toBeInTheDocument();
-    expect(screen.getByLabelText("Messenger")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Sao chép link/i)).toBeInTheDocument();
+    const fb = screen.getByLabelText("Facebook");
+    const msg = screen.getByLabelText("Messenger");
+    const copy = screen.getByLabelText(/Sao chép link/i);
+    expect(fb).toBeDisabled();
+    expect(msg).toBeDisabled();
+    expect(fb.className).toContain("opacity-50");
+    expect(msg.className).toContain("opacity-50");
+    expect(copy).toBeEnabled();
+    const wishlist = screen.getByText(/Đã thích/i).closest("[aria-disabled='true']");
+    expect(wishlist).toBeInTheDocument();
+    expect(wishlist?.className).toContain("opacity-50");
   });
 });

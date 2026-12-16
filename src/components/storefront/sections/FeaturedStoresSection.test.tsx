@@ -109,4 +109,13 @@ describe("FeaturedStoresSection (fallback to featured products)", () => {
     renderWithProviders(<FeaturedStoresSection />);
     expect(screen.getByText(/trống|chưa có/i)).toBeInTheDocument();
   });
+
+  it("disables 'Xem tất cả' link because /categories/authentic-stores does not exist", () => {
+    mockProducts.value = [];
+    renderWithProviders(<FeaturedStoresSection />);
+    const seeAll = screen.getByText(/xem tất cả/i).closest("[aria-disabled='true']");
+    expect(seeAll).toBeInTheDocument();
+    expect(seeAll?.className).toContain("opacity-50");
+    expect(seeAll?.className).toContain("pointer-events-none");
+  });
 });

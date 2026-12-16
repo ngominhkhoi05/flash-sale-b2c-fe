@@ -72,14 +72,20 @@ export function ProductStoreCard({ store, className }: ProductStoreCardProps) {
           <div className="mt-1 flex items-center gap-2">
             <button
               type="button"
-              className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1 font-label-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high"
+              disabled
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1 font-label-sm font-semibold text-on-surface opacity-50 cursor-not-allowed pointer-events-none"
             >
               <StorefrontIcon className="h-3.5 w-3.5 text-sm" />
               <span>{t("viewShop")}</span>
             </button>
             <button
               type="button"
-              className="flex items-center gap-1 rounded-lg bg-primary-fixed/40 px-3 py-1 font-label-sm font-semibold text-primary transition-colors hover:bg-primary-fixed"
+              disabled
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="flex items-center gap-1 rounded-lg bg-primary-fixed/40 px-3 py-1 font-label-sm font-semibold text-primary opacity-50 cursor-not-allowed pointer-events-none"
             >
               <ChatIcon className="h-3.5 w-3.5 text-sm" />
               <span>{t("chatNow")}</span>

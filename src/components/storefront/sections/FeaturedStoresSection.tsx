@@ -89,13 +89,14 @@ export function FeaturedStoresSection() {
               {t("stores.title")}
             </h2>
           </div>
-          <Link
-            href="/categories/authentic-stores"
-            className="text-label-md text-primary hover:underline flex items-center gap-1"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="text-label-md text-primary opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1"
           >
             {t("stores.seeAll")}
             <MaterialSymbol name="chevron_right" size="sm" />
-          </Link>
+          </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5 pt-5">
           {Array.from({ length: PRODUCT_LIMIT }).map((_, i) => (
@@ -125,13 +126,14 @@ export function FeaturedStoresSection() {
               {t("stores.title")}
             </h2>
           </div>
-          <Link
-            href="/categories/authentic-stores"
-            className="text-label-md text-primary hover:underline flex items-center gap-1"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="text-label-md text-primary opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1"
           >
             {t("stores.seeAll")}
             <MaterialSymbol name="chevron_right" size="sm" />
-          </Link>
+          </span>
         </div>
         <div className="py-12 text-center text-on-surface-variant">
           <p>{t("stores.empty")}</p>
@@ -152,13 +154,14 @@ export function FeaturedStoresSection() {
             {t("stores.title")}
           </h2>
         </div>
-        <Link
-          href="/categories/authentic-stores"
-          className="text-label-md text-primary hover:underline flex items-center gap-1"
+        <span
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
+          className="text-label-md text-primary opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1"
         >
           {t("stores.seeAll")}
           <MaterialSymbol name="chevron_right" size="sm" />
-        </Link>
+        </span>
       </div>
 
       {/* Grid products dùng ProductCard chuẩn */}

@@ -108,8 +108,11 @@ export function ProfileTab() {
               />
               <button
                 type="button"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
                 onClick={() => toast.info("Tính năng đổi email đang được bảo mật")}
-                className="text-xs font-semibold text-primary hover:underline px-2 py-1"
+                className="text-xs font-semibold text-primary px-2 py-1 opacity-50 cursor-not-allowed pointer-events-none"
               >
                 Đổi
               </button>
@@ -144,7 +147,7 @@ export function ProfileTab() {
           </div>
 
           {/* Giới tính */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 opacity-50" title="Tính năng sắp ra mắt">
             <label className="text-xs font-semibold text-on-surface">Giới tính</label>
             <div className="flex items-center gap-6 pt-1">
               {[
@@ -152,13 +155,14 @@ export function ProfileTab() {
                 { label: "Nữ", val: "female" },
                 { label: "Khác", val: "other" },
               ].map((g) => (
-                <label key={g.val} className="flex items-center gap-2 cursor-pointer text-sm text-on-surface">
+                <label key={g.val} className="flex items-center gap-2 cursor-not-allowed text-sm text-on-surface">
                   <input
                     type="radio"
                     name="gender"
+                    disabled
                     checked={gender === g.val}
                     onChange={() => setGender(g.val as "male" | "female" | "other")}
-                    className="w-4 h-4 text-primary focus:ring-primary border-outline"
+                    className="w-4 h-4 text-primary focus:ring-primary border-outline cursor-not-allowed"
                   />
                   <span>{g.label}</span>
                 </label>
@@ -167,13 +171,14 @@ export function ProfileTab() {
           </div>
 
           {/* Ngày sinh */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 opacity-50" title="Tính năng sắp ra mắt">
             <label className="text-xs font-semibold text-on-surface">Ngày sinh</label>
             <input
               type="date"
+              disabled
               value={dob}
               onChange={(e) => setDob(e.target.value)}
-              className="w-full sm:w-60 px-4 py-2.5 rounded-xl bg-surface-container-lowest text-on-surface text-sm border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="w-full sm:w-60 px-4 py-2.5 rounded-xl bg-surface-container text-on-surface text-sm border border-outline-variant cursor-not-allowed"
             />
           </div>
 
@@ -200,7 +205,7 @@ export function ProfileTab() {
             className="hidden"
           />
 
-          <div className="relative group cursor-pointer mb-4" onClick={() => fileInputRef.current?.click()}>
+          <div className="relative mb-4 opacity-50 cursor-not-allowed" title="Tính năng sắp ra mắt">
             <div className="w-30 h-30 rounded-full overflow-hidden border-2 border-outline-variant/60 shadow-inner bg-surface-container flex items-center justify-center">
               {avatarPreview ? (
                 <Image
@@ -217,15 +222,15 @@ export function ProfileTab() {
                 </span>
               )}
             </div>
-            <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-              <MaterialSymbol name="photo_camera" size="[24px]" />
-            </div>
           </div>
 
           <button
             type="button"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
             onClick={() => fileInputRef.current?.click()}
-            className="px-4 py-2 rounded-xl border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl border border-outline-variant text-xs font-semibold text-on-surface opacity-50 cursor-not-allowed pointer-events-none inline-flex items-center gap-1.5"
           >
             <MaterialSymbol name="upload" size="[16px]" />
             Chọn ảnh

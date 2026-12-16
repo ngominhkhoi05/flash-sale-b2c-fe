@@ -9,12 +9,14 @@ import { MaterialSymbol } from "@/components/ui/material-symbol";
 interface CheckoutVibeCareBannerProps {
   onToggle?: (next: boolean) => void;
   enabled?: boolean;
+  disabled?: boolean;
   pricePerOrder?: string;
 }
 
 export function CheckoutVibeCareBanner({
   onToggle,
   enabled = false,
+  disabled = false,
   pricePerOrder = "15.000₫/đơn",
 }: CheckoutVibeCareBannerProps) {
   return (
@@ -51,12 +53,19 @@ export function CheckoutVibeCareBanner({
           Thêm chỉ với{" "}
           <span className="font-bold text-tertiary">{pricePerOrder}</span>
         </span>
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label
+          title={disabled ? "Tính năng sắp ra mắt" : undefined}
+          className={`flex items-center gap-2 select-none ${
+            disabled ? "opacity-50 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+          }`}
+        >
           <span className="text-xs font-semibold text-on-surface">
             {enabled ? "Đã thêm" : "Thêm gói"}
           </span>
           <input
             type="checkbox"
+            disabled={disabled}
+            aria-disabled={disabled || undefined}
             checked={enabled}
             onChange={(e) => onToggle?.(e.target.checked)}
             className="sr-only peer"

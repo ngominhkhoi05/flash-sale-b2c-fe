@@ -42,10 +42,10 @@ export function ProductShareBar({
       {/* Left: Share */}
       <div className="flex items-center gap-2">
         <span className="font-label-sm text-outline">{t("label")}</span>
-        <ShareIconButton title="Facebook">
+        <ShareIconButton title="Facebook" disabled>
           <ShareIcon className="h-3.5 w-3.5" />
         </ShareIconButton>
-        <ShareIconButton title="Messenger">
+        <ShareIconButton title="Messenger" disabled>
           <ChatIcon className="h-3.5 w-3.5" />
         </ShareIconButton>
         <ShareIconButton title="Sao chép link" onClick={handleCopyLink}>
@@ -54,7 +54,11 @@ export function ProductShareBar({
       </div>
 
       {/* Right: Wishlist */}
-      <div className="flex cursor-pointer items-center gap-1.5 text-tertiary hover:opacity-80">
+      <div
+        aria-disabled="true"
+        title="Tính năng sắp ra mắt"
+        className="flex items-center gap-1.5 text-tertiary opacity-50 cursor-not-allowed pointer-events-none select-none"
+      >
         <HeartFilledIcon className="h-5 w-5" />
         <span className="font-label-md font-semibold text-on-surface">
           {wishlistT("liked")} {likedCount}
@@ -67,19 +71,28 @@ export function ProductShareBar({
 function ShareIconButton({
   title,
   onClick,
+  disabled = false,
   children,
 }: {
   title: string;
   onClick?: () => void;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
+      aria-disabled={disabled || undefined}
       onClick={onClick}
-      title={title}
+      title={disabled ? `${title} — Tính năng sắp ra mắt` : title}
       aria-label={title}
-      className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-primary transition-colors hover:bg-surface-container-high"
+      className={cn(
+        "flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-primary transition-colors",
+        disabled
+          ? "opacity-50 cursor-not-allowed pointer-events-none"
+          : "hover:bg-surface-container-high",
+      )}
     >
       {children}
     </button>

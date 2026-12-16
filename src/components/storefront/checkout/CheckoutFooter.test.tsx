@@ -33,18 +33,21 @@ describe("CheckoutFooter", () => {
     expect(screen.getByText("PCI-DSS COMPLIANT")).toBeInTheDocument();
   });
 
-  it("renders 4 link pháp lý với href đúng", () => {
+  it("renders 3 working legal links and disables Payment guide (404)", () => {
     render(<CheckoutFooter />);
     const links = {
       terms: screen.getByRole("link", { name: /Terms of service/ }),
       privacy: screen.getByRole("link", { name: /Privacy policy/ }),
-      paymentGuide: screen.getByRole("link", { name: /Payment guide/ }),
       helpCenter: screen.getByRole("link", { name: /Help center/ }),
     };
     expect(links.terms).toHaveAttribute("href", "/terms");
     expect(links.privacy).toHaveAttribute("href", "/privacy");
-    expect(links.paymentGuide).toHaveAttribute("href", "/payment-guide");
     expect(links.helpCenter).toHaveAttribute("href", "/support");
+
+    expect(screen.queryByRole("link", { name: /Payment guide/ })).not.toBeInTheDocument();
+    const guideEl = screen.getByText(/Payment guide/).closest("[aria-disabled='true']");
+    expect(guideEl).toBeInTheDocument();
+    expect(guideEl?.className).toContain("opacity-50");
   });
 
   it("renders <footer> semantic element with testid", () => {

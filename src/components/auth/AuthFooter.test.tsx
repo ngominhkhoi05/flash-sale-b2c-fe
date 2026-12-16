@@ -16,7 +16,7 @@ describe('AuthFooter', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the 3 footer links', () => {
+  it('renders working terms/privacy links and disables contact link', () => {
     render(
       <TestWrapper>
         <AuthFooter />
@@ -28,9 +28,10 @@ describe('AuthFooter', () => {
     expect(
       screen.getByRole('link', { name: /Chính sách bảo mật/i })
     ).toHaveAttribute('href', ROUTES.PRIVACY);
-    expect(screen.getByRole('link', { name: /Liên hệ/i })).toHaveAttribute(
-      'href',
-      ROUTES.CONTACT
-    );
+    expect(screen.queryByRole('link', { name: /Liên hệ/i })).not.toBeInTheDocument();
+    const contactEl = screen.getByText(/Liên hệ/i);
+    expect(contactEl).toHaveAttribute('aria-disabled', 'true');
+    expect(contactEl).toHaveAttribute('title', 'Tính năng sắp ra mắt');
+    expect(contactEl.className).toContain('opacity-50');
   });
 });

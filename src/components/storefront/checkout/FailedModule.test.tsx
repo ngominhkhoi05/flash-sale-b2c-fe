@@ -181,9 +181,11 @@ describe("FailedModule", () => {
     expect(onSelectCod).toHaveBeenCalledTimes(1);
   });
 
-  it("renders support links (Hướng dẫn + Hotline)", () => {
+  it("renders disabled 'Hướng dẫn thanh toán' and active hotline link", () => {
     render(<FailedModule order={makeView(255)} onSelectCod={vi.fn()} />);
-    expect(screen.getByText(/Hướng dẫn thanh toán/)).toBeInTheDocument();
+    const guide = screen.getByText(/Hướng dẫn thanh toán/).closest("[aria-disabled='true']");
+    expect(guide).toBeInTheDocument();
+    expect(guide?.className).toContain("opacity-50");
     expect(screen.getByText(/Hỗ trợ: 1900 8888/)).toBeInTheDocument();
   });
 

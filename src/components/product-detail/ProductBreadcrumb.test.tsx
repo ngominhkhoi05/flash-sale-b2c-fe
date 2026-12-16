@@ -22,7 +22,7 @@ describe("ProductBreadcrumb", () => {
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 
-  it("home link points to '/' and category link points to /products with query string", () => {
+  it("home link points to '/' and category segment is disabled (aria-disabled)", () => {
     renderWithIntl(
       <ProductBreadcrumb
         categoryName="Thời trang Unisex"
@@ -31,13 +31,12 @@ describe("ProductBreadcrumb", () => {
     );
     const homeLink = screen.getByRole("link", { name: "Trang chủ" });
     expect(homeLink).toHaveAttribute("href", "/");
-    const categoryLink = screen.getByRole("link", {
-      name: "Thời trang Unisex",
-    });
-    expect(categoryLink).toHaveAttribute(
-      "href",
-      "/products?category=thoi-trang-unisex",
-    );
+    expect(
+      screen.queryByRole("link", { name: "Thời trang Unisex" }),
+    ).not.toBeInTheDocument();
+    const catEl = screen.getByText("Thời trang Unisex").closest("[aria-disabled='true']");
+    expect(catEl).toBeInTheDocument();
+    expect(catEl?.className).toContain("opacity-50");
   });
 
   it("product name is rendered as plain text (not a link)", () => {

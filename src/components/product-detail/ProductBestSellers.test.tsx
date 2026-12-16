@@ -104,6 +104,21 @@ describe("ProductBestSellers", () => {
     );
     expect(screen.getByTestId("product-best-sellers")).toHaveClass("my-custom-class");
   });
+
+  test("disables 'Xem hết' placeholder link", () => {
+    renderWithIntl(<ProductBestSellers products={MOCK_BESTSELLERS} />);
+    const seeAll = screen.getByText(/xem hết/i).closest("[aria-disabled='true']");
+    expect(seeAll).toBeInTheDocument();
+    expect(seeAll?.className).toContain("opacity-50");
+  });
+
+  test("disables 'Xem hết' link", () => {
+    renderWithIntl(<ProductBestSellers products={MOCK_BESTSELLERS} />);
+    const seeAll = screen.getByText(/xem hết/i).closest("[aria-disabled='true']");
+    expect(seeAll).toBeInTheDocument();
+    expect(seeAll?.className).toContain("opacity-50");
+    expect(seeAll?.className).toContain("pointer-events-none");
+  });
 });
 
 describe("ProductBestSellers – defensive guards (BE nullable)", () => {

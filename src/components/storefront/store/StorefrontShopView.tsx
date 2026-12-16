@@ -194,16 +194,19 @@ export function StorefrontShopView({ storeId }: StorefrontShopViewProps) {
 
               <button
                 type="button"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
                 onClick={() => {
                   setIsFollowed((prev) => !prev);
                   toast.success(
                     isFollowed ? "Đã bỏ theo dõi gian hàng" : `Đã theo dõi ${store.storeName}`,
                   );
                 }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors shrink-0 opacity-50 cursor-not-allowed pointer-events-none ${
                   isFollowed
                     ? "bg-white/15 border-white/40 text-white"
-                    : "bg-white text-slate-900 border-white hover:bg-emerald-50"
+                    : "bg-white text-slate-900 border-white"
                 }`}
               >
                 {isFollowed ? "✓ Đang theo dõi" : "+ Theo dõi"}

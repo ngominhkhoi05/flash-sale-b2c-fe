@@ -66,13 +66,14 @@ export function FlashSaleUpcomingSection({
             {items.length} sản phẩm
           </span>
         </div>
-        <Link
-          href="#"
-          className="flex items-center gap-1 text-label-md font-semibold text-tertiary hover:underline"
+        <span
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
+          className="flex items-center gap-1 text-label-md font-semibold text-tertiary opacity-50 cursor-not-allowed pointer-events-none select-none"
         >
           Xem tất cả
           <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
+        </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
