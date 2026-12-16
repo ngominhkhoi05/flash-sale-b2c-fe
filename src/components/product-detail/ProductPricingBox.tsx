@@ -25,7 +25,8 @@ export interface FlashSaleSummary {
   endsAt: string;
   soldStock: number;
   totalStock: number;
-  maxQtyPerUser: number;
+  /** Giới hạn mua / khách. Không truyền (BE không trả ở product detail) → ẩn ghi chú. */
+  maxQtyPerUser?: number;
 }
 
 export interface ProductPricingBoxProps {
@@ -173,10 +174,12 @@ export function ProductPricingBox({
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <p className="font-body-sm text-tertiary flex items-center gap-1 mt-0.5">
-              <InfoIcon className="h-3 w-3 text-xs" />
-              {t("maxQtyNote", { max: flashSale.maxQtyPerUser })}
-            </p>
+            {flashSale.maxQtyPerUser !== undefined && (
+              <p className="font-body-sm text-tertiary flex items-center gap-1 mt-0.5">
+                <InfoIcon className="h-3 w-3 text-xs" />
+                {t("maxQtyNote", { max: flashSale.maxQtyPerUser })}
+              </p>
+            )}
           </div>
         </div>
       </div>

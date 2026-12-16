@@ -6,11 +6,18 @@
  * - Layout structure follows Stitch 12-col grid
  */
 import { describe, expect, test, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ProductDetailPage } from "@/components/product-detail/ProductDetailPage";
+import {
+  ProductDetailPage,
+  pickActiveFlashSale,
+} from "@/components/product-detail/ProductDetailPage";
 import { TestWrapper } from "@/__tests__/test-wrapper";
-import { mockProductDetail, type ProductDetail } from "@/features/products";
+import {
+  mockProductDetail,
+  type ActiveFlashSaleDto,
+  type ProductDetail,
+} from "@/features/products";
 
 // Mock useAddToCart (cart) + useRouter (navigation)
 const mockAddMutateAsync = vi.fn();
@@ -197,7 +204,10 @@ describe("ProductDetailPage - wire cart CTA (2026-10-18)", () => {
     expect(mockAddMutateAsync).not.toHaveBeenCalled();
   });
 
-  test("click 'Mua ngay' gọi useAddToCart + navigate /checkout khi user đã login", async () => {
+  // Batch B (2026-12-16): trước đây test dùng sản phẩm flash và kỳ vọng addToCart
+  // (chính là lỗi #1 — mua giá thường). Nay áp dụng cho sản phẩm thường; ca flash
+  // được test ở describe "Flash Sale CTA theo variant".
+  test("click 'Mua ngay' (sản phẩm thường) gọi useAddToCart + navigate /checkout khi user đã login", async () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       isHydrated: true,
@@ -205,13 +215,12 @@ describe("ProductDetailPage - wire cart CTA (2026-10-18)", () => {
     mockAddMutateAsync.mockResolvedValue({});
 
     const user = userEvent.setup();
-    render(<ProductDetailPage product={mockProductDetail} />, {
-      wrapper: TestWrapper,
-    });
+    render(
+      <ProductDetailPage product={{ ...mockProductDetail, flashSales: [] }} />,
+      { wrapper: TestWrapper },
+    );
 
-    const buyBtn = screen.getByRole("button", {
-      name: /Mua ngay.*Giữ hàng 5 phút/,
-    });
+    const buyBtn = screen.getByRole("button", { name: /^Mua Ngay$/ });
     await user.click(buyBtn);
 
     expect(mockAddMutateAsync).toHaveBeenCalledTimes(1);
@@ -902,3 +911,212 @@ describe("ProductDetailPage - auto-switch UX (2026-10-18)", () => {
 
 
 
+
+// Batch B (2026-12-16) — purchase-flow fix #1, #2, #22.
+// Flash Sale chỉ áp dụng khi slotStatus === "ACTIVE" (giá trị BE thật:
+// UPCOMING | ACTIVE | ENDED) VÀ now ∈ [slotStartTime, slotEndTime).
+// Variant đang flash → "Mua ngay" điều hướng /flash-sale/{itemId}, không addToCart.
+describe("pickActiveFlashSale (Batch B #2)", () => {
+  const NOW = Date.parse("2026-12-16T10:00:00Z");
+  const base: ActiveFlashSaleDto = {
+    slotId: 30,
+    slotStartTime: "2026-12-16T09:00:00Z",
+    slotEndTime: "2026-12-16T11:00:00Z",
+    slotStatus: "ACTIVE",
+    itemId: 77,
+    variantId: 1,
+    originalPrice: 159000,
+    flashSalePrice: 89000,
+    stockAvailable: 28,
+  };
+
+  test("trả về record khi ACTIVE và now nằm trong [start, end)", () => {
+    expect(pickActiveFlashSale([base], 1, NOW)).toEqual(base);
+  });
+
+  test("UPCOMING → null (không hiện giá flash cho phiên chưa bắt đầu)", () => {
+    expect(pickActiveFlashSale([{ ...base, slotStatus: "UPCOMING" }], 1, NOW)).toBeNull();
+  });
+
+  test("ENDED → null", () => {
+    expect(pickActiveFlashSale([{ ...base, slotStatus: "ENDED" }], 1, NOW)).toBeNull();
+  });
+
+  test("ACTIVE nhưng now trước start → null", () => {
+    expect(
+      pickActiveFlashSale([{ ...base, slotStartTime: "2026-12-16T10:30:00Z" }], 1, NOW),
+    ).toBeNull();
+  });
+
+  test("ACTIVE nhưng now === end hoặc sau end → null (khoảng nửa mở)", () => {
+    expect(
+      pickActiveFlashSale([{ ...base, slotEndTime: "2026-12-16T10:00:00Z" }], 1, NOW),
+    ).toBeNull();
+    expect(
+      pickActiveFlashSale([{ ...base, slotEndTime: "2026-12-16T09:30:00Z" }], 1, NOW),
+    ).toBeNull();
+  });
+
+  test("now === start → hợp lệ", () => {
+    expect(
+      pickActiveFlashSale([{ ...base, slotStartTime: "2026-12-16T10:00:00Z" }], 1, NOW),
+    ).toEqual({ ...base, slotStartTime: "2026-12-16T10:00:00Z" });
+  });
+
+  test("chỉ match đúng variant đang chọn; variant khác / undefined → null", () => {
+    expect(pickActiveFlashSale([base], 2, NOW)).toBeNull();
+    expect(pickActiveFlashSale([base], undefined, NOW)).toBeNull();
+  });
+
+  test("bỏ qua record UPCOMING đứng trước, lấy record ACTIVE của cùng variant", () => {
+    const upcoming = { ...base, slotId: 31, itemId: 78, slotStatus: "UPCOMING" };
+    expect(pickActiveFlashSale([upcoming, base], 1, NOW)).toEqual(base);
+  });
+});
+
+describe("ProductDetailPage - Flash Sale CTA theo variant (Batch B #1, #2, #22)", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  function makeVariant(
+    id: number,
+    size: string,
+    stock: number,
+  ): ProductDetail["variants"][number] {
+    return {
+      id,
+      productId: 1,
+      sku: `VAR-${size}`,
+      variantName: size,
+      attributes: { Size: size },
+      originalPrice: 159000,
+      stockQuantity: stock,
+      imageUrl: null,
+      status: "ACTIVE",
+      isDisabled: false,
+      version: 0,
+      createdAt: "2026-10-18T14:36:04Z",
+    };
+  }
+
+  function makeProduct(
+    flashSales: ActiveFlashSaleDto[],
+  ): ProductDetail {
+    return {
+      ...mockProductDetail,
+      tierVariationConfigs: [{ name: "Size", options: ["L", "M"] }],
+      variants: [makeVariant(1, "L", 10), makeVariant(2, "M", 10)],
+      flashSales,
+    };
+  }
+
+  function flash(overrides: Partial<ActiveFlashSaleDto> = {}): ActiveFlashSaleDto {
+    const now = Date.now();
+    return {
+      slotId: 30,
+      slotStartTime: new Date(now - HOUR).toISOString(),
+      slotEndTime: new Date(now + HOUR).toISOString(),
+      slotStatus: "ACTIVE",
+      itemId: 77,
+      variantId: 1,
+      originalPrice: 159000,
+      flashSalePrice: 89000,
+      stockAvailable: 28,
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    mockAddMutateAsync.mockReset();
+    mockPush.mockReset();
+    mockUseAuth.mockReset();
+    mockUseAuth.mockReturnValue({ isAuthenticated: true, isHydrated: true });
+  });
+
+  test("#1: variant flash ACTIVE → 'Mua ngay' điều hướng /flash-sale/{itemId}, KHÔNG gọi addToCart", async () => {
+    const user = userEvent.setup();
+    render(<ProductDetailPage product={makeProduct([flash()])} />, {
+      wrapper: TestWrapper,
+    });
+
+    const flashCta = screen.getByTestId("product-cta-flash");
+    await user.click(within(flashCta).getByRole("button"));
+
+    expect(mockPush).toHaveBeenCalledWith("/flash-sale/77");
+    expect(mockAddMutateAsync).not.toHaveBeenCalled();
+  });
+
+  test("#1: variant flash ACTIVE → ẩn nút 'Thêm vào giỏ' và ẩn stepper số lượng", () => {
+    render(<ProductDetailPage product={makeProduct([flash()])} />, {
+      wrapper: TestWrapper,
+    });
+    expect(screen.queryByRole("button", { name: /Thêm Vào Giỏ Hàng/ })).toBeNull();
+    expect(screen.queryByTestId("product-quantity-stepper")).toBeNull();
+    expect(screen.getByTestId("flash-price")).toHaveTextContent("89.000₫");
+  });
+
+  test("#1: chưa đăng nhập vẫn điều hướng sang trang flash (trang flash tự xử lý login)", async () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, isHydrated: true });
+    const user = userEvent.setup();
+    render(<ProductDetailPage product={makeProduct([flash()])} />, {
+      wrapper: TestWrapper,
+    });
+    await user.click(within(screen.getByTestId("product-cta-flash")).getByRole("button"));
+    expect(mockPush).toHaveBeenCalledWith("/flash-sale/77");
+  });
+
+  test("#1: flash thuộc variant khác → variant đang chọn dùng CTA thường + giá thường", () => {
+    render(<ProductDetailPage product={makeProduct([flash({ variantId: 2 })])} />, {
+      wrapper: TestWrapper,
+    });
+    expect(screen.queryByTestId("product-cta-flash")).toBeNull();
+    expect(screen.getByRole("button", { name: /Thêm Vào Giỏ Hàng/ })).toBeInTheDocument();
+    expect(screen.getByTestId("standard-price")).toHaveTextContent("159.000₫");
+  });
+
+  test("#2: phiên UPCOMING → giá thường + CTA thường (không hiện giá flash)", () => {
+    render(
+      <ProductDetailPage product={makeProduct([flash({ slotStatus: "UPCOMING" })])} />,
+      { wrapper: TestWrapper },
+    );
+    expect(screen.queryByTestId("flash-price")).toBeNull();
+    expect(screen.getByTestId("standard-price")).toHaveTextContent("159.000₫");
+    expect(screen.getByRole("button", { name: /Thêm Vào Giỏ Hàng/ })).toBeInTheDocument();
+  });
+
+  test("#2: ACTIVE nhưng đã quá slotEndTime → giá thường", () => {
+    const now = Date.now();
+    render(
+      <ProductDetailPage
+        product={makeProduct([
+          flash({
+            slotStartTime: new Date(now - 3 * HOUR).toISOString(),
+            slotEndTime: new Date(now - HOUR).toISOString(),
+          }),
+        ])}
+      />,
+      { wrapper: TestWrapper },
+    );
+    expect(screen.queryByTestId("flash-price")).toBeNull();
+    expect(screen.getByTestId("standard-price")).toBeInTheDocument();
+  });
+
+  test("#22: sản phẩm có phiên UPCOMING → số lượng KHÔNG bị chặn ở 2", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProductDetailPage product={makeProduct([flash({ slotStatus: "UPCOMING" })])} />,
+      { wrapper: TestWrapper },
+    );
+    const inc = screen.getByRole("button", { name: "Increase quantity (plus)" });
+    await user.click(inc);
+    await user.click(inc);
+    await user.click(inc);
+    expect(screen.getByLabelText("Quantity")).toHaveValue("4");
+  });
+
+  test("#22: variant flash ACTIVE → không hiện ghi chú 'tối đa 2' hard-code", () => {
+    render(<ProductDetailPage product={makeProduct([flash()])} />, {
+      wrapper: TestWrapper,
+    });
+    expect(screen.queryByText(/chỉ được mua tối đa/)).toBeNull();
+  });
+});

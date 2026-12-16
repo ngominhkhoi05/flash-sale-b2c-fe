@@ -68,9 +68,11 @@
 
 | # | Trạng thái | Lỗi | Vị trí | Hướng sửa (chờ user duyệt) | Test |
 |---|---|---|---|---|---|
-| 1 | ⬜ | Hiện **giá Flash Sale** nhưng "Mua ngay"/"Thêm giỏ" gọi `POST /cart/items` → bị tính **giá thường**. Không dùng `/flash-sales/reserve` | `ProductDetailPage.tsx:353-374`, `:575-591` | **Đề xuất:** khi variant đang chọn có flash sale ACTIVE → "Mua ngay" điều hướng `/flash-sale/{itemId}` (trang đã có luồng reserve chuẩn) hoặc gọi `reserveFlashSale` rồi `/checkout/confirm?orderCode=`. "Thêm giỏ" cho variant flash → ẩn/disable kèm giải thích (giỏ hàng không có giá flash). | Component test: variant flash ACTIVE → click Mua ngay KHÔNG gọi `addToCart`, gọi reserve/điều hướng đúng |
-| 2 | ⬜ | Hiện giá flash cho phiên **chưa ACTIVE** (fallback `flashSales[0]`, hoặc match variant bất kể status) | `ProductDetailPage.tsx:197-199`, `:556-565` | Chỉ coi là flash khi `slotStatus === "ACTIVE"` (xác minh giá trị thật: ACTIVE/ONGOING) **và** `now ∈ [slotStartTime, slotEndTime)`. Phiên UPCOMING → hiện badge "Sắp diễn ra" + giá thường | Unit test `pickActiveFlashSale` / selector với UPCOMING, ENDED, ACTIVE |
-| 22 | ⬜ | Giới hạn mua flash hard-code = 2, áp cả khi variant hiện tại không thuộc flash | `ProductDetailPage.tsx:419-421` | `ActiveFlashSaleDto` không có `userPurchaseLimit` → lấy từ `GET /flash-sales/items/{itemId}` (`userPurchaseLimit`, `availableStock`) hoặc bỏ giới hạn khi đi theo hướng điều hướng sang `/flash-sale/{itemId}`. Dùng `isCurrentVariantInFlashSale` thay `isFlashSale` | Test maxQty theo variant |
+| 1 | ✅ | Hiện **giá Flash Sale** nhưng "Mua ngay"/"Thêm giỏ" gọi `POST /cart/items` → bị tính **giá thường**. Không dùng `/flash-sales/reserve` | `ProductDetailPage.tsx:353-374`, `:575-591` | **Đề xuất:** khi variant đang chọn có flash sale ACTIVE → "Mua ngay" điều hướng `/flash-sale/{itemId}` (trang đã có luồng reserve chuẩn) hoặc gọi `reserveFlashSale` rồi `/checkout/confirm?orderCode=`. "Thêm giỏ" cho variant flash → ẩn/disable kèm giải thích (giỏ hàng không có giá flash). | Component test: variant flash ACTIVE → click Mua ngay KHÔNG gọi `addToCart`, gọi reserve/điều hướng đúng |
+| 2 | ✅ | Hiện giá flash cho phiên **chưa ACTIVE** (fallback `flashSales[0]`, hoặc match variant bất kể status) | `ProductDetailPage.tsx:197-199`, `:556-565` | Chỉ coi là flash khi `slotStatus === "ACTIVE"` (xác minh giá trị thật: ACTIVE/ONGOING) **và** `now ∈ [slotStartTime, slotEndTime)`. Phiên UPCOMING → hiện badge "Sắp diễn ra" + giá thường | Unit test `pickActiveFlashSale` / selector với UPCOMING, ENDED, ACTIVE |
+| 22 | ✅ | Giới hạn mua flash hard-code = 2, áp cả khi variant hiện tại không thuộc flash | `ProductDetailPage.tsx:419-421` | `ActiveFlashSaleDto` không có `userPurchaseLimit` → lấy từ `GET /flash-sales/items/{itemId}` (`userPurchaseLimit`, `availableStock`) hoặc bỏ giới hạn khi đi theo hướng điều hướng sang `/flash-sale/{itemId}`. Dùng `isCurrentVariantInFlashSale` thay `isFlashSale` | Test maxQty theo variant |
+
+> **Batch B — quyết định user 2026-12-16:** #1 hướng (a): variant đang flash (ACTIVE + trong khung giờ) → "Mua ngay" điều hướng `/flash-sale/{itemId}`, ẩn "Thêm giỏ" + ẩn stepper số lượng. Không thêm badge "Sắp diễn ra" (phiên UPCOMING chỉ hiện giá thường). #22 mở rộng scope sang `ProductPricingBox.tsx`: `maxQtyPerUser` optional, không truyền thì ẩn ghi chú "tối đa N".
 
 ### Batch C — Trang xác nhận đơn Flash Sale (`/checkout/confirm`)
 
@@ -139,7 +141,7 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 | Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ⬜ |
 | Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ⬜ |
 | Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ⬜ |
-| Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ✅ Voucher (live 2026-12-16, phiên đăng nhập): `discountType` ∈ `FIXED` \| `FIXED_AMOUNT` \| `PERCENT` (PERCENT thang 0–100); `status` thấy `ACTIVE`; voucher quá `endTime` vẫn `ACTIVE`. ⬜ `slotStatus` chưa xác minh (Batch B) |
+| Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ✅ Voucher (live 2026-12-16, phiên đăng nhập): `discountType` ∈ `FIXED` \| `FIXED_AMOUNT` \| `PERCENT` (PERCENT thang 0–100); `status` thấy `ACTIVE`; voucher quá `endTime` vẫn `ACTIVE`. ✅ `slotStatus` (Batch B, live `GET /flash-sales/slots` + source BE): `UPCOMING` \| `ACTIVE` \| `ENDED` — KHÔNG có `ONGOING` |
 
 ---
 
