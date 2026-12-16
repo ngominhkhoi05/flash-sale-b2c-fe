@@ -1,11 +1,18 @@
 /**
- * VoucherPickerModal – Modal chọn voucher VibeMart (đang dùng được / hết lượt).
+ * VoucherPickerModal – Modal chọn voucher (shop hoặc sàn).
+ *
+ * Mỗi voucher hiện mức giảm + đơn tối thiểu. Khi truyền `orderAmount`, voucher
+ * chưa đạt `minOrderValue` bị khoá và ghi số tiền còn thiếu (tránh gọi BE rồi
+ * nhận lỗi chung chung) — purchase-flow fix A#12 / D#24.
  * Stitch reference: ui-code-dump.md L584–654.
  */
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Decimal from "decimal.js";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { formatVND } from "@/lib/format";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
 import type { Voucher } from "@/features/checkout";
 
@@ -17,12 +24,22 @@ interface VoucherPickerModalProps {
   onClose: () => void;
   loading?: boolean;
   title?: string;
+  /** Giá trị đơn dùng để xét đơn tối thiểu; bỏ trống = không xét. */
+  orderAmount?: number;
 }
 
-function categorize(v: Voucher): "active" | "soon" | "used" {
-  if (v.status === "ACTIVE" || v.status === "AVAILABLE") return "active";
+type VoucherGroup = "active" | "soon" | "used" | "ineligible";
+
+/** Số tiền còn thiếu để đạt đơn tối thiểu (0 = đủ điều kiện / không xét). */
+function shortfallOf(v: Voucher, orderAmount: number | undefined): Decimal {
+  if (orderAmount === undefined || !v.minOrderValue) return new Decimal(0);
+  return Decimal.max(0, new Decimal(v.minOrderValue).minus(orderAmount));
+}
+
+function categorize(v: Voucher, orderAmount: number | undefined): VoucherGroup {
   if (v.status === "EXPIRED" || v.status === "EXHAUSTED") return "used";
-  return "soon";
+  if (v.status !== "ACTIVE" && v.status !== "AVAILABLE") return "soon";
+  return shortfallOf(v, orderAmount).gt(0) ? "ineligible" : "active";
 }
 
 export function VoucherPickerModal({
@@ -32,8 +49,10 @@ export function VoucherPickerModal({
   onSelect,
   onClose,
   loading = false,
-  title = "Chọn mã giảm giá VibeMart",
+  title,
+  orderAmount,
 }: VoucherPickerModalProps) {
+  const t = useTranslations("storefront.checkout.modals.voucher");
   const [tab, setTab] = useState<"all" | "active" | "soon" | "used">("all");
 
   useEffect(() => {
@@ -51,14 +70,14 @@ export function VoucherPickerModal({
   }, [open, onClose]);
 
   const grouped = useMemo(() => {
-    return vouchers.reduce<Record<"active" | "soon" | "used", Voucher[]>>(
+    return vouchers.reduce<Record<VoucherGroup, Voucher[]>>(
       (acc, v) => {
-        acc[categorize(v)].push(v);
+        acc[categorize(v, orderAmount)].push(v);
         return acc;
       },
-      { active: [], soon: [], used: [] },
+      { active: [], soon: [], used: [], ineligible: [] },
     );
-  }, [vouchers]);
+  }, [vouchers, orderAmount]);
 
   const visible = useMemo(() => {
     if (tab === "all") return vouchers;
@@ -66,6 +85,7 @@ export function VoucherPickerModal({
   }, [tab, grouped, vouchers]);
 
   if (!open) return null;
+  const heading = title ?? t("title");
 
   return (
     <div
@@ -73,16 +93,16 @@ export function VoucherPickerModal({
       data-testid="voucher-picker-modal"
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={heading}
     >
       <div className="w-full md:max-w-[560px] bg-white md:rounded-2xl rounded-t-2xl shadow-xl max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-outline-variant">
-          <h2 className="font-bold text-base text-on-surface">{title}</h2>
+          <h2 className="font-bold text-base text-on-surface">{heading}</h2>
           <button
             type="button"
             onClick={onClose}
             className="text-on-surface-variant hover:text-on-surface"
-            aria-label="Đóng"
+            aria-label={t("close")}
             data-testid="voucher-picker-close"
           >
             <MaterialSymbol name="close" size="xl" />
@@ -92,25 +112,25 @@ export function VoucherPickerModal({
         <div className="px-4 pt-3 flex items-center gap-2 overflow-x-auto">
           {(
             [
-              { id: "all", label: `Tất cả (${vouchers.length})` },
-              { id: "active", label: `Có thể dùng (${grouped.active.length})` },
-              { id: "soon", label: `Sắp tới (${grouped.soon.length})` },
-              { id: "used", label: `Hết hạn (${grouped.used.length})` },
+              { id: "all", label: t("tabAll", { count: vouchers.length }) },
+              { id: "active", label: t("tabActive", { count: grouped.active.length }) },
+              { id: "soon", label: t("tabSoon", { count: grouped.soon.length }) },
+              { id: "used", label: t("tabUsed", { count: grouped.used.length }) },
             ] as const
-          ).map((t) => (
+          ).map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setTab(item.id)}
               className={cn(
                 "h-9 px-3 rounded-full text-xs font-semibold whitespace-nowrap",
-                tab === t.id
+                tab === item.id
                   ? "bg-primary text-on-primary"
                   : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high",
               )}
-              data-testid={`voucher-tab-${t.id}`}
+              data-testid={`voucher-tab-${item.id}`}
             >
-              {t.label}
+              {item.label}
             </button>
           ))}
         </div>
@@ -129,12 +149,14 @@ export function VoucherPickerModal({
 
           {!loading && visible.length === 0 && (
             <div className="text-center text-sm text-on-surface-variant py-10">
-              Không có mã nào trong mục này.
+              {t("empty")}
             </div>
           )}
 
           {visible.map((voucher) => {
-            const isUsable = categorize(voucher) === "active";
+            const group = categorize(voucher, orderAmount);
+            const isUsable = group === "active";
+            const shortfall = shortfallOf(voucher, orderAmount);
             const isApplied = voucher.code === appliedCode;
             return (
               <div
@@ -146,7 +168,7 @@ export function VoucherPickerModal({
                     : "border-outline-variant bg-surface-container-low",
                 )}
                 data-testid={`voucher-option-${voucher.code}`}
-                data-state={categorize(voucher)}
+                data-state={group}
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
@@ -155,16 +177,35 @@ export function VoucherPickerModal({
                     </span>
                     {isApplied && (
                       <span className="text-[10px] font-bold uppercase text-secondary">
-                        Đang dùng
+                        {t("applied")}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-on-surface">
-                    {voucher.shortDescription}
-                  </span>
-                  <span className="text-[11px] text-on-surface-variant">
-                    HSD: {voucher.expiresAtLabel}
-                  </span>
+                  {voucher.discountLabel && (
+                    <span className="text-xs font-semibold text-on-surface">
+                      {t("discount", { amount: voucher.discountLabel })}
+                    </span>
+                  )}
+                  {voucher.shortDescription && (
+                    <span className="text-xs text-on-surface">
+                      {voucher.shortDescription}
+                    </span>
+                  )}
+                  {voucher.minOrderValue ? (
+                    <span className="text-[11px] text-on-surface-variant">
+                      {t("minOrder", { amount: formatVND(voucher.minOrderValue) })}
+                    </span>
+                  ) : null}
+                  {shortfall.gt(0) && (
+                    <span className="text-[11px] font-semibold text-error">
+                      {t("shortfall", { amount: formatVND(shortfall) })}
+                    </span>
+                  )}
+                  {voucher.expiresAtLabel && (
+                    <span className="text-[11px] text-on-surface-variant">
+                      {t("expires", { date: voucher.expiresAtLabel })}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -180,9 +221,9 @@ export function VoucherPickerModal({
                 >
                   {isUsable
                     ? isApplied
-                      ? "Đã áp dụng"
-                      : "Áp dụng"
-                    : "Không khả dụng"}
+                      ? t("appliedDone")
+                      : t("apply")
+                    : t("unavailable")}
                 </button>
               </div>
             );
@@ -195,7 +236,7 @@ export function VoucherPickerModal({
             onClick={onClose}
             className="w-full h-11 rounded-lg bg-surface-container text-on-surface font-semibold text-sm hover:bg-surface-container-high"
           >
-            Đóng
+            {t("close")}
           </button>
         </div>
       </div>

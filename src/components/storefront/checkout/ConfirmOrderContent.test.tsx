@@ -130,6 +130,36 @@ describe("ConfirmOrderContent – Batch C", () => {
     expect(screen.queryByText(/CVV/i)).not.toBeInTheDocument();
   });
 
+  it("tóm tắt hiển thị phí vận chuyển, giảm giá voucher sàn và phí VibeCare từ BE", async () => {
+    mockGetConfirmOrders.mockResolvedValue({
+      orders: [
+        makeOrder({
+          subtotalAmount: 100000,
+          shippingFee: 30000,
+          platformVoucherDiscountAmount: 10000,
+          vibeCareFeeAmount: 5000,
+          totalAmount: 125000,
+        }),
+      ],
+      serverOffsetMs: 0,
+    });
+    renderPage();
+    await screen.findByText("Trần Thị Đơn");
+    const row = (label: string) => screen.getByText(label).closest("div");
+    expect(row("Phí vận chuyển")).toHaveTextContent("30.000");
+    expect(row("Giảm giá voucher sàn")).toHaveTextContent("-10.000");
+    expect(row("Phí VibeCare")).toHaveTextContent("5.000");
+    expect(row("Tổng thanh toán")).toHaveTextContent("125.000");
+  });
+
+  it("tóm tắt ẩn dòng voucher sàn / VibeCare khi BE trả 0 hoặc null", async () => {
+    renderPage();
+    await screen.findByText("Trần Thị Đơn");
+    expect(screen.getByText("Phí vận chuyển")).toBeInTheDocument();
+    expect(screen.queryByText("Giảm giá voucher sàn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Phí VibeCare")).not.toBeInTheDocument();
+  });
+
   it("#16/#17 hiển thị địa chỉ phẳng của đơn, read-only (không có nút Thay đổi)", async () => {
     renderPage();
     expect(await screen.findByText("Trần Thị Đơn")).toBeInTheDocument();

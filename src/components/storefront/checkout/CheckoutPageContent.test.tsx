@@ -344,6 +344,33 @@ describe("CheckoutPageContent — Batch D", () => {
     expect(lastPayload().payload).not.toHaveProperty("platformVoucherCode");
   });
 
+  it("#24 voucher shop có đơn tối thiểu > tạm tính của shop → bị khoá, không gọi BE", async () => {
+    mockUseAvailableVouchers.mockImplementation(
+      (scope: string, storeId?: number) => ({
+        data:
+          scope === "SHOP" && storeId === 1
+            ? [{ ...SHOP_VOUCHER, minOrderValue: 600_000 }]
+            : [],
+      }),
+    );
+    const user = userEvent.setup();
+    withWrapper(<CheckoutPageContent />);
+
+    await user.click(screen.getByTestId("choose-shop-voucher-1"));
+    const btn = screen.getByTestId("voucher-apply-SHOP1");
+    expect(btn).toBeDisabled();
+    // Shop 1 tạm tính 500.000₫ → thiếu 100.000₫.
+    expect(screen.getByTestId("voucher-option-SHOP1")).toHaveTextContent(/100\.000/);
+    await user.click(btn);
+    expect(mockUseApplyVoucher.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("đánh số đơn theo thứ tự shop (Đơn 1, Đơn 2)", () => {
+    withWrapper(<CheckoutPageContent />);
+    expect(screen.getByTestId("checkout-shop-card-1")).toHaveTextContent("Đơn 1 – Shop 1");
+    expect(screen.getByTestId("checkout-shop-card-2")).toHaveTextContent("Đơn 2 – Shop 2");
+  });
+
   it("#15b bấm đúp chỉ gọi đặt đơn 1 lần", async () => {
     let resolve: (v: unknown) => void = () => {};
     mockUseSubmitOrder.mutateAsync.mockReturnValue(

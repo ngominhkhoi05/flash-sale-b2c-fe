@@ -285,6 +285,24 @@ Trả lời tôi bằng tiếng Việt.
 
 ---
 
+## 5.F Follow-up sau smoke test trình duyệt (2026-12-17)
+
+Dữ liệu test: phiên Flash Sale `[FE-TEST]` (slot 32, item 106/107) trên DB dev.
+
+| Lỗi | Batch | Trạng thái |
+|---|---|---|
+| Trang failed hiện giờ giữ chỗ theo UTC | E | ✅ (Asia/Ho_Chi_Minh) |
+| Trang xác nhận thiếu phí vận chuyển / voucher sàn / VibeCare | C | ✅ |
+| Modal voucher không hiện mức giảm, đơn tối thiểu; voucher chưa đủ điều kiện vẫn "Có thể dùng" | A#12 / D#24 | ✅ (khoá + ghi số tiền còn thiếu, i18n) |
+| Thẻ shop thứ 2 ghi "Đơn 1" | D | ✅ |
+| Mô tả ZaloPay "1 mã QR duy nhất", trang QR "gộp / 1 lần quét" | D / E | ✅ |
+| Nút "Thử lại" nhưng dẫn sang trang Đơn hàng (QR thiếu mã, COD chưa xác nhận) | E | ✅ |
+| Chi tiết đơn: địa chỉ trống, "Tổng tiền hàng" sai (field BE phẳng) | ngoài plan | ✅ (normalize `getOrderById`) |
+| Chi tiết đơn: COD đã xác nhận hiện "Đã thanh toán" | ngoài plan | ✅ |
+| Lý do lỗi áp voucher từ BE (`code: 400` số, message thô) | D#24 | ⏳ cần BE trả mã lỗi có nghĩa |
+| Trang expired ghi "15 phút" (`holdDurationMinutes(15)` hard-code) | E | ⏳ BE |
+| Đơn giỏ thường quá hạn vẫn `PENDING_PAYMENT`; payment không bao giờ `FAILED` | E | ⏳ BE |
+
 ## 6. Definition of Done (toàn bộ plan)
 
 - [ ] 26 item ở mục 2 chuyển ⬜ → ✅ (hoặc ghi rõ "hoãn — lý do" được user duyệt).

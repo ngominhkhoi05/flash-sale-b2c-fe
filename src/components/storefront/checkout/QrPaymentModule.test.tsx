@@ -48,8 +48,7 @@ vi.mock("next-intl", () => {
     "storefront.checkout.qrPayment.totalLabel":
       "Tổng thanh toán ({count} đơn):",
     "storefront.checkout.qrPayment.detailsTitle":
-      "Chi tiết {count} đơn hàng gộp",
-    "storefront.checkout.qrPayment.scanOnce": "1 lần quét",
+      "Chi tiết đơn hàng ({count})",
     "storefront.checkout.qrPayment.expiryAlert":
       "Nếu không hoàn tất trước khi hết giờ, {count} đơn hàng sẽ tự động hủy và các sản phẩm giá Flash Sale sẽ được hoàn lại kho.",
     "storefront.checkout.qrPayment.completedCta":

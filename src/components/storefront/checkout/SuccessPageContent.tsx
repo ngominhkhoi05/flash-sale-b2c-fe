@@ -104,6 +104,7 @@ export function SuccessPageContent({ orderCode }: SuccessPageContentProps) {
           title={t("codPendingTitle")}
           message={t("codPendingMessage")}
           onRetry={() => router.push(ROUTES.ORDERS)}
+          retryLabel={t("goToOrders")}
         />
       </div>
     );

@@ -373,15 +373,11 @@ export function QrPaymentModule({
               </div>
             </div>
 
-            {/* Combined order details */}
+            {/* Order details (QR hiện tại chỉ cho 1 đơn — thanh toán lần lượt) */}
             <div className="mb-5">
               <div className="flex items-center justify-between mb-2.5">
                 <span className="font-semibold text-on-surface text-label-lg">
                   {t("detailsTitle", { count: order.shopOrders.length })}
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed/40 text-primary font-semibold text-label-sm">
-                  <MaterialSymbol name="bolt" size="[14px]" />
-                  {t("scanOnce")}
                 </span>
               </div>
               <div className="space-y-3">

@@ -17,7 +17,10 @@ interface ConfirmOrderSummaryProps {
   onSubmit: () => void;
 }
 
-/** Tổng tiền = cộng các khoản backend trả (subtotalAmount, voucherDiscountAmount, totalAmount). */
+/**
+ * Tổng tiền = cộng các khoản backend trả cho từng đơn: tạm tính, phí vận chuyển,
+ * giảm giá voucher shop/sàn, phí VibeCare và tổng (FE không tự tính lại tổng).
+ */
 export function ConfirmOrderSummary({
   orders,
   paymentMethod,
@@ -28,7 +31,10 @@ export function ConfirmOrderSummary({
   const sum = (pick: (o: OrderResponse) => number | null) =>
     orders.reduce((acc, o) => acc.plus(pick(o) ?? 0), new Decimal(0));
   const subtotal = sum((o) => o.subtotalAmount);
+  const shipping = sum((o) => o.shippingFee ?? null);
   const discount = sum((o) => o.voucherDiscountAmount);
+  const platformDiscount = sum((o) => o.platformVoucherDiscountAmount ?? null);
+  const vibeCare = sum((o) => o.vibeCareFeeAmount ?? null);
   const total = sum((o) => o.totalAmount);
 
   return (
@@ -41,10 +47,26 @@ export function ConfirmOrderSummary({
           <dt>{t("subtotal")}</dt>
           <dd>{formatVND(subtotal)}</dd>
         </div>
+        <div className="flex justify-between text-on-surface-variant">
+          <dt>{t("shippingFee")}</dt>
+          <dd>{formatVND(shipping)}</dd>
+        </div>
         {discount.gt(0) && (
           <div className="flex justify-between text-success">
             <dt>{t("voucherDiscount")}</dt>
             <dd>-{formatVND(discount)}</dd>
+          </div>
+        )}
+        {platformDiscount.gt(0) && (
+          <div className="flex justify-between text-success">
+            <dt>{t("platformVoucherDiscount")}</dt>
+            <dd>-{formatVND(platformDiscount)}</dd>
+          </div>
+        )}
+        {vibeCare.gt(0) && (
+          <div className="flex justify-between text-on-surface-variant">
+            <dt>{t("vibeCareFee")}</dt>
+            <dd>{formatVND(vibeCare)}</dd>
           </div>
         )}
         <div className="pt-3 border-t border-outline-variant/20 flex justify-between items-baseline">

@@ -132,6 +132,9 @@ describe("QrPaymentPageContent — #8 no mock fallback", () => {
   it("shows missing-code state without fetching when orderCode is absent", () => {
     renderPage(undefined);
     expect(screen.getByText(qrT.missingCodeTitle)).toBeInTheDocument();
+    // Nút dẫn sang trang Đơn hàng → nhãn phải nói đúng việc đó, không phải "Thử lại".
+    expect(screen.getByRole("button", { name: qrT.goToOrders })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("qr-payment-module")).not.toBeInTheDocument();
     expect(mockGetConfirmOrders).not.toHaveBeenCalled();
   });

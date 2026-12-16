@@ -385,10 +385,11 @@ export function CheckoutPageContent() {
                 <CheckoutSplitOrderBanner shopCount={data.totalOrders} />
               )}
 
-              {shopGroups.map((group) => (
+              {shopGroups.map((group, index) => (
                 <CheckoutShopCard
                   key={group.storeId}
                   group={group}
+                  orderIndex={index + 1}
                   showNote={flags.buyerNote}
                   onChangeVoucher={(g) => setVoucherStoreId(g.storeId)}
                   onChangeNote={handleChangeNote}
@@ -524,6 +525,7 @@ export function CheckoutPageContent() {
           vouchers={availablePlatformVouchers}
           appliedCode={appliedPlatformVoucher?.code ?? null}
           title={t("modals.voucher.title")}
+          orderAmount={totals.platformVoucherBase}
           onSelect={(voucher) => {
             handleApplyVoucherCode(voucher.code);
             setShowVoucherModal(false);
@@ -540,6 +542,7 @@ export function CheckoutPageContent() {
           voucherStoreId !== null ? (shopVouchers[voucherStoreId]?.code ?? null) : null
         }
         title={t("modals.voucher.shopTitle", { shop: voucherStore?.storeName ?? "" })}
+        orderAmount={voucherStore?.shopSubtotal}
         onSelect={(voucher) => {
           if (voucherStoreId !== null) handleSelectShopVoucher(voucherStoreId, voucher);
         }}

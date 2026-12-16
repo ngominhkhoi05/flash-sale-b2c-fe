@@ -136,6 +136,16 @@ describe("FailedModule", () => {
     vi.useRealTimers();
   });
 
+  it("shows the hold-until time in Vietnam time, not UTC", () => {
+    const view = {
+      ...makeView(255),
+      heldUntil: "2026-12-16T18:42:00Z",
+    };
+    render(<FailedModule order={view} onSelectCod={vi.fn()} />);
+    // 18:42 UTC = 01:42 giờ Việt Nam (UTC+7).
+    expect(screen.getByText(/vẫn được giữ đến 01:42\./)).toBeInTheDocument();
+  });
+
   it("renders transaction card with mã GD + grand total 1.292.000₫", () => {
     render(<FailedModule order={makeView(255)} onSelectCod={vi.fn()} />);
     expect(screen.getByText("Mã giao dịch")).toBeInTheDocument();

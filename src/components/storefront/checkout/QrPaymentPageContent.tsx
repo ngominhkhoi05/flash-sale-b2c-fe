@@ -146,6 +146,7 @@ export function QrPaymentPageContent({ orderCode }: QrPaymentPageContentProps) {
           title={t("missingCodeTitle")}
           message={t("missingCodeMessage")}
           onRetry={() => router.push(ROUTES.ORDERS)}
+          retryLabel={t("goToOrders")}
         />
       </PageShell>
     );

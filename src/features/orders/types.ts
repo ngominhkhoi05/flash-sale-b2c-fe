@@ -329,6 +329,12 @@ export interface OrderResponse {
   shippingAddressText: string | null;
   subtotalAmount: number;
   voucherDiscountAmount: number | null;
+  /** Phí vận chuyển của đơn (BE `shippingFee`). */
+  shippingFee?: number | null;
+  /** Phần giảm của voucher sàn phân bổ cho đơn này. */
+  platformVoucherDiscountAmount?: number | null;
+  /** Phí VibeCare (bảo hiểm) của đơn. */
+  vibeCareFeeAmount?: number | null;
   totalAmount: number;
   status: string;
   paymentMethod: string | null;

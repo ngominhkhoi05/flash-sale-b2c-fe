@@ -8,6 +8,8 @@ export interface ErrorStateProps {
   title?: string;
   message?: string;
   onRetry?: () => void;
+  /** Nhãn nút hành động — khi nút không "thử lại" mà điều hướng nơi khác. */
+  retryLabel?: string;
   className?: string;
 }
 
@@ -15,6 +17,7 @@ export function ErrorState({
   title = "Đã có lỗi xảy ra",
   message = "Vui lòng thử lại sau ít phút.",
   onRetry,
+  retryLabel = "Thử lại",
   className,
 }: ErrorStateProps) {
   return (
@@ -31,7 +34,7 @@ export function ErrorState({
       <p className="mt-1 max-w-md text-sm text-ink-2">{message}</p>
       {onRetry && (
         <Button onClick={onRetry} variant="primary" size="sm" className="mt-4">
-          Thử lại
+          {retryLabel}
         </Button>
       )}
     </div>

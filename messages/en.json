@@ -452,6 +452,9 @@
         "summaryTitle": "Order summary",
         "subtotal": "Subtotal",
         "voucherDiscount": "Voucher discount",
+        "shippingFee": "Shipping fee",
+        "platformVoucherDiscount": "Platform voucher discount",
+        "vibeCareFee": "VibeCare fee",
         "total": "Total",
         "submitZalopay": "Pay with ZaloPay",
         "submitCod": "Place order (COD)",
@@ -498,7 +501,7 @@
         "shippingFee": "Shipping fee:",
         "shopSubtotal": "Shop subtotal:",
         "estimatedDelivery": "Estimated delivery:",
-        "shopBadge": "Order 1 –",
+        "orderTitle": "Order {index} – {shop}",
         "chooseVoucher": "Choose shop voucher"
       },
       "voucherCard": {
@@ -514,7 +517,7 @@
       "paymentCard": {
         "title": "Payment method",
         "zaloPay": "ZaloPay – Scan QR",
-        "zaloPayDesc": "Scan a single QR code to pay for all orders. Instant refund on cancellation.",
+        "zaloPayDesc": "Scan a ZaloPay QR code to pay. Orders from several shops are paid one after another.",
         "zaloPayHint": "Supports Napas / Visa / MasterCard",
         "cod": "Cash on delivery (COD)",
         "codDesc": "Pay cash to the courier when receiving each parcel. Please prepare the exact amount.",
@@ -570,7 +573,10 @@
           "unavailable": "Unavailable",
           "close": "Close",
           "expires": "Exp: {date}",
-          "shopTitle": "Choose a voucher from {shop}"
+          "shopTitle": "Choose a voucher from {shop}",
+          "discount": "{amount} off",
+          "minOrder": "Min. order {amount}",
+          "shortfall": "Add {amount} more to use this code"
         }
       },
       "empty": "No items to checkout",
@@ -583,6 +589,7 @@
         "actionError": "Could not process the request. Try again later.",
         "missingCodeTitle": "Missing order code",
         "missingCodeMessage": "No order to pay was found. Check your Orders page.",
+        "goToOrders": "View my orders",
         "loadErrorTitle": "Could not load payment details",
         "loadErrorMessage": "Something went wrong while loading the QR code. Try again.",
         "qrUnavailableTitle": "QR code not available",
@@ -604,8 +611,7 @@
         "copySuccess": "Transaction code copied",
         "copyError": "Failed to copy code",
         "totalLabel": "Grand total ({count} orders):",
-        "detailsTitle": "Details of {count} combined orders",
-        "scanOnce": "1 scan",
+        "detailsTitle": "Order details ({count})",
         "expiryAlert": "If not completed before the timer ends, {count} orders will be cancelled and Flash Sale stock will be returned.",
         "completedCta": "I have completed payment",
         "completedToast": "Payment received. Redirecting to your order...",
@@ -634,6 +640,7 @@
         "paymentMethodCod": "Cash on delivery (COD)",
         "codPendingTitle": "Order not confirmed yet",
         "codPendingMessage": "Your COD order has not been confirmed yet. Check your Orders page.",
+        "goToOrders": "View my orders",
         "redirectingToPayment": "This order is not paid yet. Redirecting to payment...",
         "codeLabel": "Code:",
         "paymentMethodZaloPay": "ZaloPay QR",
@@ -1139,6 +1146,11 @@
     }
   },
   "orders": {
+    "detail": {
+      "paymentPaid": "Paid",
+      "paymentPending": "Awaiting payment",
+      "paymentCodOnDelivery": "Pay on delivery"
+    },
     "pageTitle": "My orders",
     "breadcrumbHome": "Home",
     "breadcrumbAccount": "My account",

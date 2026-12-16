@@ -128,6 +128,9 @@ describe("SuccessPageContent — Batch E #9", () => {
     expect(
       await screen.findByText(viMessages.storefront.checkout.success.codPendingTitle),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: viMessages.storefront.checkout.success.goToOrders }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("success-module")).not.toBeInTheDocument();
   });
 });

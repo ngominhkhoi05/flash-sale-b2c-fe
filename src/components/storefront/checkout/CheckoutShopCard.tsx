@@ -23,6 +23,8 @@ interface CheckoutShopCardProps {
   onChangeNote?: (storeId: number, note: string) => void;
   /** Hiện ô lời nhắn — chỉ bật khi BE nhận buyerNote (cờ checkout). */
   showNote?: boolean;
+  /** Số thứ tự đơn (1-based) — mỗi shop tách thành 1 đơn riêng. */
+  orderIndex: number;
 }
 
 const BADGE_LABEL: Record<string, string> = {
@@ -35,6 +37,7 @@ export function CheckoutShopCard({
   onChangeVoucher,
   onChangeNote,
   showNote = false,
+  orderIndex,
 }: CheckoutShopCardProps) {
   const t = useTranslations("storefront.checkout.shopCard");
   const [note, setNote] = useState(group.buyerNote ?? "");
@@ -66,12 +69,14 @@ export function CheckoutShopCard({
             </span>
           )}
           <span className="font-semibold text-base text-on-surface">
-            Đơn {group.shopSubtotal > 0 ? "1" : ""} – {group.storeName}
+            {t("orderTitle", { index: orderIndex, shop: group.storeName })}
           </span>
         </div>
         <div className="flex items-center gap-1 text-secondary text-xs font-medium">
           <MaterialSymbol name="local_shipping" size="sm" />
-          <span>Giao dự kiến: {group.estimatedDeliveryLabel}</span>
+          <span>
+            {t("estimatedDelivery")} {group.estimatedDeliveryLabel}
+          </span>
         </div>
       </div>
 
