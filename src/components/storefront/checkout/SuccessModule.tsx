@@ -171,10 +171,13 @@ function AddressBlock({
 
 function CtaGroup({
   orderCode,
+  orderId,
   tView,
   tContinue,
 }: {
   orderCode: string;
+  /** Route chi tiết đơn cần id số; thiếu id (mock) → về danh sách đơn. */
+  orderId?: number;
   tView: string;
   tContinue: string;
 }) {
@@ -187,7 +190,7 @@ function CtaGroup({
       )}
     >
       <Link
-        href={ROUTES.ORDER_DETAIL(orderCode)}
+        href={orderId ? ROUTES.ORDER_DETAIL(String(orderId)) : ROUTES.ORDERS}
         className={cn(
           "w-full bg-primary text-on-primary font-semibold rounded-[10px] flex items-center justify-center gap-2 transition-all active:scale-[0.99] shadow-sm",
           // Mobile h-11 text-label-md → desktop h-12 text-label-lg
@@ -218,6 +221,7 @@ function CtaGroup({
 export function SuccessModule({ order }: SuccessModuleProps) {
   const t = useTranslations("storefront.checkout.success");
   const firstCode = order.orderCodes[0] ?? "";
+  const firstOrderId = order.orders[0]?.orderId;
 
   return (
     <section
@@ -305,6 +309,7 @@ export function SuccessModule({ order }: SuccessModuleProps) {
         {/* Action buttons */}
         <CtaGroup
           orderCode={firstCode}
+          orderId={firstOrderId}
           tView={t("viewOrdersCta")}
           tContinue={t("continueShoppingCta")}
         />

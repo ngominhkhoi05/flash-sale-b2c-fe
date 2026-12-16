@@ -97,6 +97,13 @@ describe("SuccessPageContent — Batch E #9", () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  it("links 'view order' to the numeric order id (detail route needs id)", async () => {
+    mockGetOrdersByCode.mockResolvedValue(adaptOrdersToSuccessView([makeOrder()]));
+    renderPage("FS-A");
+    const link = await screen.findByTestId("success-view-orders-FS-A");
+    expect(link).toHaveAttribute("href", "/orders/11");
+  });
+
   it("shows COD success only when order is CONFIRMED", async () => {
     mockGetOrdersByCode.mockResolvedValue(
       adaptOrdersToSuccessView([makeOrder({ paymentMethod: "COD", paymentStatus: "PENDING" })]),

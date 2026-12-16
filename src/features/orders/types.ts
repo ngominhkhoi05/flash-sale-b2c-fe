@@ -18,6 +18,8 @@ import type {
 
 /** Tóm tắt 1 đơn trong OrderSuccessView. */
 export interface OrderSuccessRow {
+  /** Id số của đơn — route `/orders/[id]` cần id, không nhận orderCode. Mock có thể thiếu. */
+  orderId?: number;
   orderCode: string;
   storeId: number;
   storeName: string;
@@ -77,6 +79,7 @@ export function adaptOrdersToSuccessView(
       fullAddress: first?.shippingAddressText ?? "",
     },
     orders: orders.map((o) => ({
+      orderId: o.id,
       orderCode: o.orderCode,
       storeId: o.storeId,
       storeName: o.storeName,

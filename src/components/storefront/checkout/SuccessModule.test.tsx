@@ -121,13 +121,22 @@ describe("SuccessModule", () => {
     expect(screen.getAllByText(/450 Lê Văn Việt/)).toHaveLength(1);
   });
 
-  it("'Xem đơn hàng' CTA links to /orders/<orderCode>", () => {
-    render(<SuccessModule order={sampleOrder} />);
+  // Route /orders/[id] chỉ nhận id số (Batch E, test trình duyệt 2026-12-17).
+  it("'Xem đơn hàng' CTA links to /orders/<orderId>", () => {
+    const withId = {
+      ...sampleOrder,
+      orders: sampleOrder.orders.map((o, i) => ({ ...o, orderId: 100 + i })),
+    };
+    render(<SuccessModule order={withId} />);
     const viewLinks = screen.getAllByRole("link", { name: /Xem đơn hàng/ });
     expect(viewLinks).toHaveLength(1);
-    viewLinks.forEach((link) => {
-      expect(link).toHaveAttribute("href", "/orders/FS-261001-A7K2Q");
-    });
+    expect(viewLinks[0]).toHaveAttribute("href", "/orders/100");
+  });
+
+  it("'Xem đơn hàng' CTA falls back to order list when id is unknown", () => {
+    render(<SuccessModule order={sampleOrder} />);
+    const link = screen.getByRole("link", { name: /Xem đơn hàng/ });
+    expect(link).toHaveAttribute("href", "/orders");
   });
 
   it("'Tiếp tục mua sắm' CTA links to /", () => {
