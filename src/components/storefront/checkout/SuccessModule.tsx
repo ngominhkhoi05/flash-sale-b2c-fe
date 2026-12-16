@@ -53,18 +53,23 @@ function OrderBreakdownRow({
   row,
   tCodeLabel,
   tPaidBadge,
+  tCodBadge,
   tZaloPayMethod,
+  tCodMethod,
   tMallBadge,
   tOfficialBadge,
 }: {
   row: OrderSuccessView["orders"][number];
   tCodeLabel: string;
   tPaidBadge: string;
+  tCodBadge: string;
   tZaloPayMethod: string;
+  tCodMethod: string;
   tMallBadge: string;
   tOfficialBadge: string;
 }) {
   const badge = formatStoreBadge(row.storeBadge, tMallBadge, tOfficialBadge);
+  const isCod = row.paymentMethod === "COD";
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -82,7 +87,7 @@ function OrderBreakdownRow({
           className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-medium text-label-sm shrink-0"
           data-testid={`success-paid-badge-${row.orderCode}`}
         >
-          {tPaidBadge}
+          {isCod ? tCodBadge : tPaidBadge}
         </span>
       </div>
       <div className="flex items-center justify-between text-on-surface-variant pl-6 text-body-sm">
@@ -94,8 +99,8 @@ function OrderBreakdownRow({
         </span>
       </div>
       <div className="flex items-center gap-1 pl-6 text-on-surface-variant opacity-80 text-body-sm">
-        <MaterialSymbol name="qr_code_2" size="base" />
-        <span>{tZaloPayMethod}</span>
+        <MaterialSymbol name={isCod ? "local_shipping" : "qr_code_2"} size="base" />
+        <span>{isCod ? tCodMethod : tZaloPayMethod}</span>
         {badge && (
           <span
             className={cn(
@@ -268,7 +273,9 @@ export function SuccessModule({ order }: SuccessModuleProps) {
                 row={row}
                 tCodeLabel={t("codeLabel")}
                 tPaidBadge={t("paidBadge")}
+                tCodBadge={t("codBadge")}
                 tZaloPayMethod={t("paymentMethodZaloPay")}
+                tCodMethod={t("paymentMethodCod")}
                 tMallBadge={t("mallBadge")}
                 tOfficialBadge={t("officialBadge")}
               />

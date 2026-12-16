@@ -80,6 +80,7 @@ const sampleOrder: OrderSuccessView = {
       amount: 538_000,
       paymentStatus: "SUCCESS",
       paymentMethod: "ZALOPAY",
+      status: "CONFIRMED",
     },
     {
       orderCode: "TZ-261001-B9X8M",
@@ -89,6 +90,7 @@ const sampleOrder: OrderSuccessView = {
       amount: 754_000,
       paymentStatus: "SUCCESS",
       paymentMethod: "ZALOPAY",
+      status: "CONFIRMED",
     },
   ],
   estimatedDeliveryLabel: "Dự kiến giao ngày mai",

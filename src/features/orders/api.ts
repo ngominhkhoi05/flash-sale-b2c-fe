@@ -213,7 +213,7 @@ export async function getOrdersByCode(
     return adaptOrdersToSuccessView([]);
   }
 
-  const details = await apiFetch<BackendOrderDetail[]>(
+  const details = await apiFetch<OrderResponse[]>(
     "/api/v1/orders/by-codes",
     {
       method: "GET",

@@ -221,12 +221,23 @@ export type {
 
 // ─── Batch C (2026-12-16) — trang xác nhận đơn Flash Sale ────────────────────
 
-/** useConfirmOrders – đơn giữ chỗ theo orderCode (CSV) + offset giờ server. */
-export function useConfirmOrders(orderCode: string) {
+/**
+ * useConfirmOrders – đơn giữ chỗ theo orderCode (CSV) + offset giờ server.
+ * `refetchInterval(data)` (Batch E #19): caller trả số ms để polling tiếp hoặc
+ * `false` để dừng (trạng thái terminal / hết hạn).
+ */
+export function useConfirmOrders(
+  orderCode: string,
+  options?: {
+    refetchInterval?: (data: ConfirmOrdersData | undefined) => number | false;
+  },
+) {
+  const interval = options?.refetchInterval;
   return useQuery<ConfirmOrdersData>({
     queryKey: [...orderKeys.all, "confirm", orderCode] as const,
     queryFn: () => getConfirmOrders(orderCode),
     enabled: orderCode.length > 0,
+    refetchInterval: interval ? (query) => interval(query.state.data) : false,
   });
 }
 

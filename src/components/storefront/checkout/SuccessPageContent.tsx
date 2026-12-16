@@ -3,18 +3,24 @@
  *
  * Sits between the Server Component page and the visual SuccessModule.
  *  - Fetch OrderSuccessView via useOrderSuccessByCode hook
- *  - Fall back to mock when `orderCode` is missing (dev UI)
- *  - Handle loading + error states
+ *  - Mock chỉ khi `isMockMode()` (docs/CLAUDE.md §7); thiếu orderCode → EmptyState
+ *  - Chỉ báo "thành công" theo trạng thái BE (Batch E #9, §8.5):
+ *    ZaloPay chưa SUCCESS → về /checkout/qr; COD chưa CONFIRMED → báo chưa xác nhận.
  */
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MaterialSymbol } from "@/components/ui/material-symbol";
-import { useOrderSuccessByCode, mockOrderSuccessView } from "@/features/orders";
+import { mockOrderSuccessView, useOrderSuccessByCode } from "@/features/orders";
+import { resolveSuccessGate } from "@/features/orders/types";
+import { isMockMode } from "@/lib/api/client";
+import { ROUTES } from "@/lib/constants";
 
 import { SuccessModule } from "./SuccessModule";
 
@@ -24,13 +30,22 @@ interface SuccessPageContentProps {
 
 export function SuccessPageContent({ orderCode }: SuccessPageContentProps) {
   const t = useTranslations("storefront.checkout.success");
+  const router = useRouter();
+  const code = orderCode?.trim() ?? "";
 
-  const query = useOrderSuccessByCode(orderCode ?? "");
-  // Fallback về mock khi thiếu orderCode (rule §7: "không bịa API").
-  const data = query.data ?? mockOrderSuccessView;
+  const query = useOrderSuccessByCode(code);
+  // Mock chỉ dùng khi bật NEXT_PUBLIC_USE_MOCK (rule §7).
+  const data = query.data ?? (isMockMode() ? mockOrderSuccessView : undefined);
+  const gate = data ? resolveSuccessGate(data.orders) : null;
 
-  // ── Loading state ────────────────────────────────────
-  if (query.isLoading) {
+  useEffect(() => {
+    if (gate === "awaitingPayment" && code) {
+      router.replace(`/checkout/qr?orderCode=${encodeURIComponent(code)}`);
+    }
+  }, [gate, code, router]);
+
+  // ── Loading state (kể cả lúc đang chuyển về trang QR) ─
+  if (query.isLoading || gate === "awaitingPayment") {
     return (
       <div
         className="flex flex-col w-full items-center py-space-xl px-margin"
@@ -62,8 +77,8 @@ export function SuccessPageContent({ orderCode }: SuccessPageContentProps) {
     );
   }
 
-  // ── Empty state (khi API trả về data rỗng) ──────────
-  if (data.orderCodes.length === 0) {
+  // ── Empty state (thiếu mã / API trả về rỗng) ─────────
+  if (!data || data.orderCodes.length === 0) {
     return (
       <div className="flex flex-col w-full items-center py-space-xl px-margin">
         <EmptyState
@@ -76,6 +91,19 @@ export function SuccessPageContent({ orderCode }: SuccessPageContentProps) {
           }
           title={t("emptyTitle")}
           description={t("emptyDescription")}
+        />
+      </div>
+    );
+  }
+
+  // ── COD chưa được BE xác nhận → không báo thành công ─
+  if (gate === "codNotConfirmed") {
+    return (
+      <div className="flex flex-col w-full items-center py-space-xl px-margin">
+        <ErrorState
+          title={t("codPendingTitle")}
+          message={t("codPendingMessage")}
+          onRetry={() => router.push(ROUTES.ORDERS)}
         />
       </div>
     );

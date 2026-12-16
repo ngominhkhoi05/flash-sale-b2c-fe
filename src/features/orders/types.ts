@@ -25,6 +25,8 @@ export interface OrderSuccessRow {
   amount: number;
   paymentStatus: string;
   paymentMethod: "ZALOPAY" | "COD";
+  /** Trạng thái đơn từ BE (vd CONFIRMED) — dùng để xác nhận COD (Batch E #9). */
+  status: string;
 }
 
 /** Address snapshot cho trang success. */
@@ -47,50 +49,132 @@ export interface OrderSuccessView {
 }
 
 /**
- * Adapter: chuyển 1+ BackendOrderDetail thành OrderSuccessView.
+ * Adapter: chuyển 1+ OrderResponse (`GET /orders/by-codes`) thành OrderSuccessView.
  *
  * Logic:
- *  - Lấy address từ order đầu tiên (BE đảm bảo address giống nhau).
- *  - Tổng tiền = sum totalAmount.
+ *  - Địa chỉ lấy từ field phẳng của đơn đầu tiên (`recipientName`,
+ *    `recipientPhone`, `shippingAddressText` — spec live, Batch E).
+ *  - Tổng tiền = sum totalAmount (số BE trả, không tự tính lại).
  *  - Tổng sản phẩm = sum items.length.
  *  - estimatedDeliveryLabel: mặc định "Dự kiến giao ngày mai"
  *    (sau này có thể tính từ confirmedAt + shipping sla).
  */
 export function adaptOrdersToSuccessView(
-  orders: BackendOrderDetail[],
-  fallbackAddress?: BackendOrderAddress,
+  orders: OrderResponse[],
 ): OrderSuccessView {
   const first = orders[0];
-  const addressSource = first?.shippingAddress ?? fallbackAddress;
   const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const totalItems = orders.reduce((sum, o) => sum + o.items.length, 0);
+  const totalItems = orders.reduce((sum, o) => sum + (o.items?.length ?? 0), 0);
 
   return {
     orderCodes: orders.map((o) => o.orderCode),
     grandTotal,
     totalItems,
     totalOrders: orders.length,
-    address: addressSource
-      ? {
-          recipientName: addressSource.recipientName,
-          phone: addressSource.phone,
-          fullAddress: addressSource.fullAddress,
-        }
-      : {
-          recipientName: "",
-          phone: "",
-          fullAddress: "",
-        },
+    address: {
+      recipientName: first?.recipientName ?? "",
+      phone: first?.recipientPhone ?? "",
+      fullAddress: first?.shippingAddressText ?? "",
+    },
     orders: orders.map((o) => ({
       orderCode: o.orderCode,
       storeId: o.storeId,
       storeName: o.storeName,
       amount: o.totalAmount,
-      paymentStatus: o.paymentStatus,
-      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus ?? "",
+      paymentMethod: o.paymentMethod === "COD" ? "COD" : "ZALOPAY",
+      status: o.status,
     })),
     estimatedDeliveryLabel: "Dự kiến giao ngày mai",
   };
+}
+
+// ─── Batch E (2026-12-17) — trạng thái trang QR + Success ───────────────────
+
+/** Trạng thái đơn đã được xác nhận (đã trả ZaloPay hoặc COD đã xác nhận) trở về sau. */
+const SETTLED_ORDER_STATUSES: ReadonlySet<string> = new Set([
+  "PAID",
+  "CONFIRMED",
+  "SHIPPING",
+  "SHIPPED",
+  "COMPLETED",
+]);
+
+function isCancelledStatus(status: string): boolean {
+  return status.startsWith("CANCELLED");
+}
+
+type OrderStatusFields = Pick<OrderResponse, "status" | "paymentStatus">;
+
+/** Đơn không cần thanh toán thêm: payment SUCCESS hoặc đơn đã CONFIRMED+. */
+export function isOrderSettled(order: OrderStatusFields): boolean {
+  return order.paymentStatus === "SUCCESS" || SETTLED_ORDER_STATUSES.has(order.status);
+}
+
+export type QrPaymentState =
+  | { kind: "empty" }
+  | { kind: "success" }
+  | { kind: "failed"; orderCode: string }
+  | { kind: "expired"; orderCode: string }
+  | {
+      kind: "pending";
+      /** Đơn chưa thanh toán đầu tiên — hiển thị QR của đơn này. */
+      current: OrderResponse;
+      /** Vị trí (1-based) của `current` trong danh sách đơn. */
+      position: number;
+      total: number;
+      unpaidOrderIds: number[];
+    };
+
+/**
+ * Trạng thái trang `/checkout/qr` từ dữ liệu BE (chỉ tin backend, §8.5).
+ * Thứ tự: hết đơn → tất cả đã trả → có đơn FAILED → hết hạn (giờ server) → chờ.
+ */
+export function resolveQrPaymentState(
+  orders: OrderResponse[],
+  serverNowMs: number,
+): QrPaymentState {
+  if (orders.length === 0) return { kind: "empty" };
+  const unpaid = orders.filter((o) => !isOrderSettled(o));
+  if (unpaid.length === 0) return { kind: "success" };
+
+  const failed = unpaid.find(
+    (o) => o.paymentStatus === "FAILED" || o.status === "PAYMENT_FAILED",
+  );
+  if (failed) return { kind: "failed", orderCode: failed.orderCode };
+
+  const expired = unpaid.find(
+    (o) =>
+      isCancelledStatus(o.status) ||
+      (o.expiresAt !== null && Date.parse(o.expiresAt) <= serverNowMs),
+  );
+  if (expired) return { kind: "expired", orderCode: expired.orderCode };
+
+  const current = unpaid[0];
+  return {
+    kind: "pending",
+    current,
+    position: orders.indexOf(current) + 1,
+    total: orders.length,
+    unpaidOrderIds: unpaid.map((o) => o.id),
+  };
+}
+
+export type SuccessGate = "ok" | "awaitingPayment" | "codNotConfirmed";
+
+/**
+ * Trang success chỉ hiển thị "thành công" khi BE xác nhận (Batch E #9):
+ *  - ZaloPay: paymentStatus SUCCESS, chưa thì quay lại trang QR.
+ *  - COD: đơn đã CONFIRMED trở về sau.
+ */
+export function resolveSuccessGate(rows: OrderSuccessRow[]): SuccessGate {
+  if (rows.some((r) => r.paymentMethod === "ZALOPAY" && r.paymentStatus !== "SUCCESS")) {
+    return "awaitingPayment";
+  }
+  if (rows.some((r) => r.paymentMethod === "COD" && !SETTLED_ORDER_STATUSES.has(r.status))) {
+    return "codNotConfirmed";
+  }
+  return "ok";
 }
 
 // ─── OrderFailedView (trang `/checkout/failed`) ─────────────────────────────
