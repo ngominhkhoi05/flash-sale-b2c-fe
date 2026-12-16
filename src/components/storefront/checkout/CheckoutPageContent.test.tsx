@@ -190,6 +190,25 @@ describe("CheckoutPageContent (Subplan C 2026-10-18)", () => {
     const retryBtn = screen.getByRole("button", { name: /Thử lại|Retry/ });
     expect(retryBtn).toBeInTheDocument();
   });
+
+  it("không cho dùng VibeCare / lời nhắn shop khi tính năng chưa phát hành (cờ tắt → ẩn)", () => {
+    // Merge dev (e25d8bd khoá 2 tính năng này) với Batch D: cờ NEXT_PUBLIC_CHECKOUT_*
+    // tắt thì không render, nên người mua không thao tác được.
+    vi.stubEnv("NEXT_PUBLIC_CHECKOUT_VIBECARE", "false");
+    vi.stubEnv("NEXT_PUBLIC_CHECKOUT_BUYER_NOTE", "false");
+    mockUseCheckout.mockReturnValue({
+      data: HAS_ITEMS,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    withWrapper(<CheckoutPageContent />);
+    expect(screen.queryByTestId("vibecare-toggle")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(`buyer-note-${HAS_ITEMS.shopGroups[0].storeId}`),
+    ).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
 });
 
 // ── Batch D (2026-12-16) ────────────────────────────────────────────────────

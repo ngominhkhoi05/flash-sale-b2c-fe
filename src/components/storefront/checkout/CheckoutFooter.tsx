@@ -61,12 +61,13 @@ export function CheckoutFooter() {
           >
             {t("privacy")}
           </a>
-          <a
-            href="/payment-guide"
-            className="text-body-sm text-on-surface-variant transition-colors hover:text-on-surface"
+          <span
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="text-body-sm text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none select-none"
           >
             {t("paymentGuide")}
-          </a>
+          </span>
           <a
             href="/support"
             className="text-body-sm text-on-surface-variant transition-colors hover:text-on-surface"

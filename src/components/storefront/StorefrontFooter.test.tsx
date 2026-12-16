@@ -229,26 +229,22 @@ describe("StorefrontFooter – customer care help links", () => {
     expect(link).toHaveAttribute("href", "/help/return-policy");
   });
 
-  it("App Store là <a> (không phải <span role='link'>) dẫn về app-store feature", () => {
+  it("App Store bị làm mờ và vô hiệu hóa (aria-disabled, không phải link)", () => {
     renderFooter("vi");
-    const appStoreLinks = screen
-      .getAllByRole("link")
-      .filter((l) => l.textContent?.includes("App Store"));
-    expect(appStoreLinks.length).toBeGreaterThan(0);
-    const realLink = appStoreLinks[0];
-    expect(realLink.tagName).toBe("A");
-    expect(realLink).toHaveAttribute("href", "/maintenance?feature=app-store");
+    const el = screen.getByText(/App Store/).closest("[aria-disabled='true']");
+    expect(el).toBeInTheDocument();
+    expect(el?.tagName).not.toBe("A");
+    expect(el?.className).toContain("opacity-50");
+    expect(el?.className).toContain("pointer-events-none");
   });
 
-  it("Google Play là <a> dẫn về google-play feature", () => {
+  it("Google Play bị làm mờ và vô hiệu hóa (aria-disabled, không phải link)", () => {
     renderFooter("vi");
-    const playLinks = screen
-      .getAllByRole("link")
-      .filter((l) => l.textContent?.includes("Google Play"));
-    expect(playLinks.length).toBeGreaterThan(0);
-    const realLink = playLinks[0];
-    expect(realLink.tagName).toBe("A");
-    expect(realLink).toHaveAttribute("href", "/maintenance?feature=google-play");
+    const el = screen.getByText(/Google Play/).closest("[aria-disabled='true']");
+    expect(el).toBeInTheDocument();
+    expect(el?.tagName).not.toBe("A");
+    expect(el?.className).toContain("opacity-50");
+    expect(el?.className).toContain("pointer-events-none");
   });
 
   it("footer KHÔNG có link nào trỏ đến /support/<sub-route> (đã gắn hết)", () => {

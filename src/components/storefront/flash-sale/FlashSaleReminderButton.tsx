@@ -37,15 +37,18 @@ export function FlashSaleReminderButton({
   return (
     <button
       type="button"
+      disabled
+      aria-disabled="true"
+      title="Tính năng sắp ra mắt"
       onClick={handleClick}
       data-testid="reminder-button"
       data-reminded={reminded ? "true" : "false"}
       aria-pressed={reminded}
       className={cn(
-        "flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[13px] font-semibold shadow-sm transition-all active:scale-[0.98]",
+        "flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[13px] font-semibold shadow-sm transition-all opacity-50 cursor-not-allowed pointer-events-none",
         reminded
           ? "border-secondary bg-secondary text-on-secondary"
-          : "border-tertiary bg-transparent text-tertiary hover:bg-tertiary-fixed-dim",
+          : "border-tertiary bg-transparent text-tertiary",
         className,
       )}
     >

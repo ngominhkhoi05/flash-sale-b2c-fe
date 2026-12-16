@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useOrderById, useCancelOrder } from "@/features/orders/hooks";
@@ -30,7 +29,6 @@ interface StepItem {
 }
 
 export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
-  const router = useRouter();
   const tDetail = useTranslations("orders.detail");
   const { user } = useAuth();
   const [showZaloPayModal, setShowZaloPayModal] = useState(false);
@@ -541,8 +539,10 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => toast.info(`Liên hệ shop ${order.storeName || "Vibe Store"}: 1900-1234`)}
-                className="px-4 py-2.5 rounded-xl border border-outline-variant text-sm font-semibold text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-2"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
+                className="px-4 py-2.5 rounded-xl border border-outline-variant text-sm font-semibold text-on-surface opacity-50 cursor-not-allowed pointer-events-none inline-flex items-center gap-2"
               >
                 <MaterialSymbol name="chat" size="[18px]" />
                 Liên hệ shop
@@ -580,8 +580,10 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
               {isCompleted && (
                 <button
                   type="button"
-                  onClick={() => setIsReviewOpen(true)}
-                  className="px-6 py-2.5 rounded-xl bg-[#0284C7] text-white font-bold text-sm shadow-md hover:bg-sky-700 transition-colors inline-flex items-center gap-2"
+                  disabled
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="px-6 py-2.5 rounded-xl bg-[#0284C7] text-white font-bold text-sm shadow-md opacity-50 cursor-not-allowed pointer-events-none inline-flex items-center gap-2"
                 >
                   <MaterialSymbol name="star" size="[18px]" />
                   Đánh giá
@@ -591,8 +593,10 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
               {(isCompleted || isCancelled) && (
                 <button
                   type="button"
-                  onClick={() => router.push(`/products`)}
-                  className="px-5 py-2.5 rounded-xl border border-[#0284C7] text-[#0284C7] font-semibold text-sm hover:bg-sky-50 transition-colors inline-flex items-center gap-2"
+                  disabled
+                  aria-disabled="true"
+                  title="Tính năng sắp ra mắt"
+                  className="px-5 py-2.5 rounded-xl border border-[#0284C7] text-[#0284C7] font-semibold text-sm opacity-50 cursor-not-allowed pointer-events-none inline-flex items-center gap-2"
                 >
                   <MaterialSymbol name="replay" size="[18px]" />
                   Mua lại

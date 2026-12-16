@@ -118,4 +118,13 @@ describe("LoginForm — đọc ?error=google_*", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(mockToastError).not.toHaveBeenCalled();
   });
+
+  it("disables rememberMe checkbox and forgot-password link", () => {
+    const { container } = withQueryClient(<LoginForm />);
+    const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox).toBeDisabled();
+    const forgotEl = container.querySelector('[aria-disabled="true"]');
+    expect(forgotEl).toBeInTheDocument();
+    expect(forgotEl?.textContent).toMatch(/Quên mật khẩu/i);
+  });
 });

@@ -189,7 +189,10 @@ export function ProductReviewsCard({
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <button
             type="button"
-            className="rounded-lg bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-bold text-primary shadow-sm outline outline-2 outline-primary"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="rounded-lg bg-surface-container-lowest px-3.5 py-1.5 text-label-sm font-bold text-primary shadow-sm outline outline-2 outline-primary opacity-50 cursor-not-allowed pointer-events-none"
           >
             Tất cả ({safeRatingCount})
           </button>
@@ -197,14 +200,20 @@ export function ProductReviewsCard({
             <button
               key={star}
               type="button"
-              className="rounded-lg bg-surface-container px-3 py-1.5 text-label-sm font-medium text-on-surface-variant hover:bg-surface-container-high"
+              disabled
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="rounded-lg bg-surface-container px-3 py-1.5 text-label-sm font-medium text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none"
             >
               {star} Sao
             </button>
           ))}
           <button
             type="button"
-            className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 text-label-sm font-semibold text-on-surface-variant hover:bg-surface-container-high"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
+            className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 text-label-sm font-semibold text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none"
           >
             <Camera className="text-sm" />
             Có hình ảnh / video
@@ -223,8 +232,11 @@ export function ProductReviewsCard({
       <div className="mt-4 flex items-center justify-center gap-2 py-4">
         <button
           type="button"
+          disabled
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
           aria-label={t("pagination.prev")}
-          className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant transition-colors hover:bg-surface-container-high"
+          className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none"
         >
           <ChevronLeft className="text-lg" />
         </button>
@@ -232,23 +244,29 @@ export function ProductReviewsCard({
           <button
             key={page}
             type="button"
+            disabled
+            aria-disabled="true"
+            title="Tính năng sắp ra mắt"
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg text-label-md transition-colors",
+              "flex h-10 w-10 items-center justify-center rounded-lg text-label-md opacity-50 cursor-not-allowed pointer-events-none",
               idx === 0
                 ? "bg-primary text-on-primary shadow-xs"
-                : "bg-surface-container text-on-surface hover:bg-surface-container-high",
+                : "bg-surface-container text-on-surface",
             )}
           >
             {page}
           </button>
         ))}
-        <span className="flex h-10 w-10 items-center justify-center text-label-md text-outline">
+        <span className="flex h-10 w-10 items-center justify-center text-label-md text-outline opacity-50">
           ...
         </span>
         <button
           type="button"
+          disabled
+          aria-disabled="true"
+          title="Tính năng sắp ra mắt"
           aria-label={t("pagination.next")}
-          className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant transition-colors hover:bg-surface-container-high"
+          className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none"
         >
           <ChevronRight className="text-lg" />
         </button>

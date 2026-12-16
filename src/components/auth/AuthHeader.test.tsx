@@ -24,14 +24,17 @@ describe('AuthHeader', () => {
     expect(screen.getByText(/Xác thực tài khoản/i)).toBeInTheDocument();
   });
 
-  it('renders the "Trợ giúp" nav link', () => {
+  it('renders the "Trợ giúp" control as disabled', () => {
     render(
       <TestWrapper>
         <AuthHeader />
       </TestWrapper>
     );
-    const helpLink = screen.getByRole('link', { name: /Trợ giúp/i });
-    expect(helpLink).toHaveAttribute('href', ROUTES.HELP);
+    expect(screen.queryByRole('link', { name: /Trợ giúp/i })).not.toBeInTheDocument();
+    const helpEl = screen.getByText(/Trợ giúp/i);
+    expect(helpEl).toHaveAttribute('aria-disabled', 'true');
+    expect(helpEl).toHaveAttribute('title', 'Tính năng sắp ra mắt');
+    expect(helpEl.className).toContain('opacity-50');
   });
 
   it('renders the "Về trang chủ" nav link', () => {

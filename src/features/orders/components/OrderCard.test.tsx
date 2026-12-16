@@ -166,4 +166,16 @@ describe('OrderCard', () => {
     expect(screen.getByText('Item 2')).toBeInTheDocument();
     expect(screen.getByText('Item 3')).toBeInTheDocument();
   });
+
+  it('disables buttons whose callbacks are undefined (unreleased)', () => {
+    renderCard({
+      status: 'COMPLETED',
+      onReorder: undefined,
+      onReview: undefined,
+      onViewShop: undefined,
+    });
+    expect(screen.getByRole('button', { name: viMessages.orders.reorder })).toBeDisabled();
+    expect(screen.getByRole('button', { name: viMessages.orders.reviewNow })).toBeDisabled();
+    expect(screen.getByRole('button', { name: viMessages.orders.viewShop })).toBeDisabled();
+  });
 });

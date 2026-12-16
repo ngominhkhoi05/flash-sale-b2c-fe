@@ -62,13 +62,16 @@ export function ProductVouchers({ vouchers, className }: ProductVouchersProps) {
               <span>{v.label}</span>
               <button
                 type="button"
+                disabled
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
                 onClick={() => toggleSave(v.id)}
                 aria-pressed={isSaved}
                 className={cn(
-                  "px-2 py-0.5 rounded transition-colors",
+                  "px-2 py-0.5 rounded transition-colors opacity-50 cursor-not-allowed pointer-events-none",
                   isSaved
                     ? "bg-tertiary text-on-tertiary"
-                    : "bg-tertiary/10 hover:bg-tertiary hover:text-on-tertiary"
+                    : "bg-tertiary/10"
                 )}
               >
                 {isSaved ? t("saved") : t("save")}

@@ -40,23 +40,24 @@ function renderWithProviders(ui: React.ReactNode) {
   );
 }
 
-describe("VoucherGridSection – save state (API-driven)", () => {
-  it("renders 4 'Lưu' buttons by default", () => {
+describe("VoucherGridSection – save state (disabled when unreleased)", () => {
+  it("renders 4 disabled 'Lưu' buttons with opacity-50", () => {
     renderWithProviders(<VoucherGridSection />);
-    // Component uses mock hook directly, so data is sync
     const saveButtons = screen.getAllByRole("button", { name: /^lưu$/i });
     expect(saveButtons.length).toBeGreaterThanOrEqual(4);
+    for (const btn of saveButtons) {
+      expect(btn).toBeDisabled();
+      expect(btn.className).toContain("opacity-50");
+    }
   });
 
-  it("clicking Save toggles to Saved for that ticket only", async () => {
+  it("clicking disabled Save does NOT toggle to Saved", async () => {
     const user = userEvent.setup();
     renderWithProviders(<VoucherGridSection />);
     await waitFor(() => {
       expect(screen.getByTestId("save-1")).toBeInTheDocument();
     });
     await user.click(screen.getByTestId("save-1"));
-    const saved = screen.getByRole("button", { name: /đã lưu/i });
-    expect(saved).toBeInTheDocument();
-    expect(saved).toHaveAttribute("data-testid", "save-1");
+    expect(screen.queryByRole("button", { name: /đã lưu/i })).not.toBeInTheDocument();
   });
 });

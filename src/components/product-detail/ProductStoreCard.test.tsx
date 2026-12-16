@@ -67,14 +67,14 @@ describe("ProductStoreCard", () => {
     expect(stats?.children).toHaveLength(3);
   });
 
-  it("renders 'Xem Shop' + 'Chat ngay' buttons", () => {
+  it("renders disabled 'Xem Shop' + 'Chat ngay' buttons with opacity-50", () => {
     renderWithIntl(<ProductStoreCard store={STORE} />);
-    expect(
-      screen.getByRole("button", { name: /Xem Shop/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Chat ngay/ }),
-    ).toBeInTheDocument();
+    const viewBtn = screen.getByRole("button", { name: /Xem Shop/ });
+    const chatBtn = screen.getByRole("button", { name: /Chat ngay/ });
+    expect(viewBtn).toBeDisabled();
+    expect(chatBtn).toBeDisabled();
+    expect(viewBtn.className).toContain("opacity-50");
+    expect(chatBtn.className).toContain("opacity-50");
   });
 
   it("renders online status text from store.lastActiveLabel", () => {

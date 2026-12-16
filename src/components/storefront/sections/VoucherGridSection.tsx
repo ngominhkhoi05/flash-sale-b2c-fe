@@ -197,12 +197,16 @@ export function VoucherGridSection() {
                     {t("voucher.expiresAt")}: {formatExpiryDate(voucher.endTime)}
                   </span>
                   <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Tính năng sắp ra mắt"
                     onClick={() => toggleSaved(voucher.id.toString())}
                     className={cn(
-                      "px-3 py-1 rounded text-label-sm transition-colors",
+                      "px-3 py-1 rounded text-label-sm transition-colors opacity-50 cursor-not-allowed pointer-events-none",
                       isSaved
                         ? "bg-surface-container-high text-outline"
-                        : "text-on-primary hover:opacity-90 bg-primary hover:bg-primary-container"
+                        : "text-on-primary bg-primary"
                     )}
                     aria-pressed={isSaved}
                     data-testid={`save-${voucher.id}`}

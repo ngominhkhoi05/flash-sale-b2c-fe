@@ -109,14 +109,18 @@ describe("NotFoundPage – Stitch pixel-perfect", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the support link 'Hỗ trợ khách hàng'", () => {
+  it("renders disabled support link 'Hỗ trợ khách hàng'", () => {
     renderWithIntl(<NotFoundPage />);
-    expect(screen.getByText("Hỗ trợ khách hàng")).toBeInTheDocument();
+    const el = screen.getByText("Hỗ trợ khách hàng").closest("[aria-disabled='true']");
+    expect(el).toBeInTheDocument();
+    expect(el?.className).toContain("opacity-50");
   });
 
-  it("renders the search link 'Tìm kiếm sản phẩm'", () => {
+  it("renders disabled search link 'Tìm kiếm sản phẩm'", () => {
     renderWithIntl(<NotFoundPage />);
-    expect(screen.getByText("Tìm kiếm sản phẩm")).toBeInTheDocument();
+    const el = screen.getByText("Tìm kiếm sản phẩm").closest("[aria-disabled='true']");
+    expect(el).toBeInTheDocument();
+    expect(el?.className).toContain("opacity-50");
   });
 
   it("renders the 'Cần hỗ trợ ngay?' prompt", () => {

@@ -259,35 +259,39 @@ export function StorefrontHeader({
               {t("sellerChannel")}
             </Link>
             <span className="text-outline-variant">|</span>
-            <Link
-              href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.SELLER_REGISTER)}
-              className="hover:text-primary transition-colors"
+            <span
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="opacity-50 cursor-not-allowed pointer-events-none select-none"
             >
               {t("becomeSeller")}
-            </Link>
+            </span>
             <span className="text-outline-variant">|</span>
-            <Link
-              href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.DOWNLOAD_APP)}
-              className="hover:text-primary transition-colors flex items-center gap-1"
+            <span
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="opacity-50 cursor-not-allowed pointer-events-none select-none flex items-center gap-1"
             >
               <MaterialSymbol name="download" size="[14px]" />
               {t("downloadApp")}
-            </Link>
+            </span>
             <span className="text-outline-variant">|</span>
             <span className="flex items-center gap-1.5">
               <span>{t("connectLabel")}</span>
-              <Link
-                href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.SOCIAL_FACEBOOK)}
-                className="hover:text-primary font-bold"
+              <span
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
+                className="font-bold opacity-50 cursor-not-allowed pointer-events-none select-none"
               >
                 Facebook
-              </Link>
-              <Link
-                href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.SOCIAL_ZALO)}
-                className="hover:text-primary font-bold"
+              </span>
+              <span
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
+                className="font-bold opacity-50 cursor-not-allowed pointer-events-none select-none"
               >
                 Zalo
-              </Link>
+              </span>
             </span>
           </div>
           {/* Right links */}
@@ -300,14 +304,15 @@ export function StorefrontHeader({
               {t("supportPhone")}
             </Link>
             <span className="text-outline-variant">|</span>
-            <Link
-              href={ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.LANGUAGE_SWITCH)}
-              className="flex items-center gap-1 cursor-pointer hover:text-primary text-on-surface-variant"
+            <span
+              aria-disabled="true"
+              title="Tính năng sắp ra mắt"
+              className="flex items-center gap-1 text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none select-none"
             >
               <MaterialSymbol name="language" size="[14px]" />
               <span>{t("language")}</span>
               <MaterialSymbol name="expand_more" size="[12px]" />
-            </Link>
+            </span>
           </div>
         </div>
       </div>
@@ -476,35 +481,41 @@ export function StorefrontHeader({
                   key: "home" as const,
                   href: ROUTES.HOME,
                   label: t("nav.home"),
+                  disabled: false,
                 },
                 {
                   key: "flash-sale" as const,
                   href: ROUTES.FLASH_SALE,
                   label: t("nav.flashSale"),
                   icon: <MaterialSymbol name="bolt" size="[16px]" fill />,
+                  disabled: false,
                 },
                 {
                   key: "category" as const,
                   href: ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.CATEGORY),
                   label: t("nav.newArrivals"),
+                  disabled: true,
                 },
                 {
                   key: "featured-brands" as const,
                   href: ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.FEATURED_BRANDS),
                   label: t("nav.featuredBrands"),
+                  disabled: true,
                 },
                 {
                   key: "best-sellers" as const,
                   href: ROUTES.MAINTENANCE(MAINTENANCE_FEATURE_CODES.BEST_SELLERS),
                   label: t("nav.bestSellers"),
+                  disabled: true,
                 },
                 {
                   key: "voucher" as const,
                   href: ROUTES.VOUCHERS,
                   label: t("nav.voucherPromo"),
+                  disabled: false,
                 },
               ].map((item) => {
-                const isActive = Boolean(active && item.key && active === item.key);
+                const isActive = !item.disabled && Boolean(active && item.key && active === item.key);
                 // Tách base classes (chứa text-label-lg cho font-size) ra
                 // NGOÀI cn(twMerge) để tailwind-merge không strip text-label-lg
                 // khi color branch dùng text-on-primary/text-tertiary. tailwind-merge
@@ -516,6 +527,19 @@ export function StorefrontHeader({
                   "px-4 py-1.5 rounded-full transition-all text-label-lg font-semibold",
                   item.icon && "inline-flex items-center gap-1"
                 );
+                if (item.disabled) {
+                  return (
+                    <span
+                      key={item.href + item.label}
+                      aria-disabled="true"
+                      title="Tính năng sắp ra mắt"
+                      className={`${baseClasses} bg-transparent text-on-surface-variant opacity-50 cursor-not-allowed pointer-events-none select-none`}
+                    >
+                      {item.icon}
+                      {item.label}
+                    </span>
+                  );
+                }
                 // tailwind-merge chỉ áp dụng cho color/state branch
                 const colorClasses = twMerge(
                   isActive

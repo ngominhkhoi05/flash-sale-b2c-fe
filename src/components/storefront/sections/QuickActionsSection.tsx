@@ -18,6 +18,7 @@ interface QuickActionItem {
   href: string;
   iconBg: string;
   iconColor: string;
+  disabled?: boolean;
 }
 
 const QUICK_ACTIONS: QuickActionItem[] = [
@@ -41,6 +42,7 @@ const QUICK_ACTIONS: QuickActionItem[] = [
     href: "/categories/authentic-brands",
     iconBg: "bg-primary-soft",
     iconColor: "text-primary",
+    disabled: true,
   },
   {
     icon: "local_shipping",
@@ -55,6 +57,7 @@ const QUICK_ACTIONS: QuickActionItem[] = [
     href: "/categories/new-stores",
     iconBg: "bg-purple-100",
     iconColor: "text-purple-700",
+    disabled: true,
   },
   {
     icon: "devices",
@@ -62,6 +65,7 @@ const QUICK_ACTIONS: QuickActionItem[] = [
     href: "/categories/electronics",
     iconBg: "bg-sky-100",
     iconColor: "text-primary-container",
+    disabled: true,
   },
 ];
 
@@ -70,31 +74,57 @@ export function QuickActionsSection() {
   return (
     <section className="bg-surface-container-lowest rounded-xl p-4 sm:p-6 shadow-sm">
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 sm:gap-6">
-        {QUICK_ACTIONS.map((item) => (
-          <Link
-            key={item.icon}
-            href={item.href}
-            className="flex flex-col items-center text-center group cursor-pointer"
-          >
-            <div
-              className={cn(
-                "w-14 h-14 rounded-full flex items-center justify-center",
-                item.iconBg,
-                item.iconColor,
-                "group-hover:scale-105 group-hover:shadow-md transition-all"
-              )}
+        {QUICK_ACTIONS.map((item) => {
+          const content = (
+            <>
+              <div
+                className={cn(
+                  "w-14 h-14 rounded-full flex items-center justify-center",
+                  item.iconBg,
+                  item.iconColor,
+                  !item.disabled && "group-hover:scale-105 group-hover:shadow-md transition-all"
+                )}
+              >
+                <MaterialSymbol
+                  name={item.icon}
+                  size="2xl"
+                  fill={item.icon === "bolt" || item.icon === "confirmation_number" || item.icon === "verified"}
+                />
+              </div>
+              <span
+                className={cn(
+                  "mt-2 text-label-lg text-on-surface",
+                  !item.disabled && "group-hover:text-primary transition-colors"
+                )}
+              >
+                {t(item.labelKey)}
+              </span>
+            </>
+          );
+
+          if (item.disabled) {
+            return (
+              <div
+                key={item.icon}
+                aria-disabled="true"
+                title="Tính năng sắp ra mắt"
+                className="flex flex-col items-center text-center opacity-50 cursor-not-allowed pointer-events-none select-none"
+              >
+                {content}
+              </div>
+            );
+          }
+
+          return (
+            <Link
+              key={item.icon}
+              href={item.href}
+              className="flex flex-col items-center text-center group cursor-pointer"
             >
-              <MaterialSymbol
-                name={item.icon}
-                size="2xl"
-                fill={item.icon === "bolt" || item.icon === "confirmation_number" || item.icon === "verified"}
-              />
-            </div>
-            <span className="mt-2 text-label-lg text-on-surface group-hover:text-primary transition-colors">
-              {t(item.labelKey)}
-            </span>
-          </Link>
-        ))}
+              {content}
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

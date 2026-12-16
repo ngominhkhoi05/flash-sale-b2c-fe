@@ -23,9 +23,6 @@ export function ProductBreadcrumb({
 }: ProductBreadcrumbProps) {
   const t = useTranslations("productDetail.breadcrumb");
 
-  // Slugify categoryName to ascii for query string (Vietnamese → ASCII fallback)
-  const categorySlug = slugifyAscii(categoryName);
-
   return (
     <nav
       aria-label="Breadcrumb"
@@ -43,12 +40,13 @@ export function ProductBreadcrumb({
 
       <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-outline" />
 
-      <NextLink
-        href={`/products?category=${categorySlug}`}
-        className="transition-colors hover:text-primary"
+      <span
+        aria-disabled="true"
+        title="Tính năng sắp ra mắt"
+        className="opacity-50 cursor-not-allowed pointer-events-none select-none"
       >
         {categoryName}
-      </NextLink>
+      </span>
 
       <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-outline" />
 
@@ -74,24 +72,4 @@ function ChevronRightIcon({ className }: { className?: string }) {
       />
     </svg>
   );
-}
-
-/**
- * Convert Vietnamese category name to ASCII slug used in URL query.
- * "Thời trang Unisex" → "thoi-trang-unisex"
- * - Lowercases
- * - Replaces whitespace with hyphen
- * - Strips diacritics (đ → d, ư → u, …)
- * - Removes non-alphanumeric chars (keeps ASCII a-z, 0-9, hyphen)
- */
-function slugifyAscii(input: string): string {
-  const stripped = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D");
-  return stripped
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }

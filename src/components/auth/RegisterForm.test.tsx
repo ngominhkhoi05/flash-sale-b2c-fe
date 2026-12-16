@@ -254,4 +254,14 @@ describe('RegisterForm', () => {
     withQueryClient(<RegisterForm />);
     expect(screen.queryByText('+84')).not.toBeInTheDocument();
   });
+
+  it('disables Facebook and GitHub register buttons', () => {
+    withQueryClient(<RegisterForm />);
+    const fbBtn = screen.getByRole('button', { name: /Đăng ký bằng Facebook/i });
+    const ghBtn = screen.getByRole('button', { name: /Đăng ký bằng GitHub/i });
+    expect(fbBtn).toBeDisabled();
+    expect(ghBtn).toBeDisabled();
+    expect(fbBtn.className).toContain('opacity-50');
+    expect(ghBtn.className).toContain('opacity-50');
+  });
 });

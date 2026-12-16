@@ -112,8 +112,15 @@ export function OrderCard({
           <span className="font-headline-sm text-headline-sm text-on-surface font-bold">{storeName}</span>
           <button
             type="button"
+            disabled={!onViewShop}
+            aria-disabled={!onViewShop || undefined}
+            title={!onViewShop ? "Tính năng sắp ra mắt" : undefined}
             onClick={onViewShop}
-            className="px-2.5 py-1 bg-surface-container-low text-on-surface-variant hover:text-primary font-label-sm text-label-sm rounded transition-colors flex items-center gap-1"
+            className={
+              onViewShop
+                ? "px-2.5 py-1 bg-surface-container-low text-on-surface-variant hover:text-primary font-label-sm text-label-sm rounded transition-colors flex items-center gap-1"
+                : "px-2.5 py-1 bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm rounded flex items-center gap-1 opacity-50 cursor-not-allowed pointer-events-none"
+            }
           >
             <span>{t('viewShop')}</span>
             <MaterialSymbol name="arrow_forward" size="[14px]" />
@@ -283,8 +290,15 @@ export function OrderCard({
             <>
               <button
                 type="button"
+                disabled={!onContactShop}
+                aria-disabled={!onContactShop || undefined}
+                title={!onContactShop ? "Tính năng sắp ra mắt" : undefined}
                 onClick={onContactShop}
-                className="px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors flex items-center gap-1"
+                className={
+                  onContactShop
+                    ? "px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors flex items-center gap-1"
+                    : "px-4 py-2 bg-surface-container-low text-on-surface font-label-lg text-label-lg rounded-lg flex items-center gap-1 opacity-50 cursor-not-allowed pointer-events-none"
+                }
               >
                 <MaterialSymbol name="chat" size="[16px]" />
                 <span>{t('contactShop')}</span>
@@ -303,15 +317,29 @@ export function OrderCard({
             <>
               <button
                 type="button"
+                disabled={!onReorder}
+                aria-disabled={!onReorder || undefined}
+                title={!onReorder ? "Tính năng sắp ra mắt" : undefined}
                 onClick={onReorder}
-                className="px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors"
+                className={
+                  onReorder
+                    ? "px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors"
+                    : "px-4 py-2 bg-surface-container-low text-on-surface font-label-lg text-label-lg rounded-lg opacity-50 cursor-not-allowed pointer-events-none"
+                }
               >
                 {t('reorder')}
               </button>
               <button
                 type="button"
+                disabled={!onReview}
+                aria-disabled={!onReview || undefined}
+                title={!onReview ? "Tính năng sắp ra mắt" : undefined}
                 onClick={onReview}
-                className="px-5 py-2 bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg rounded-lg shadow-sm transition-all flex items-center gap-1.5"
+                className={
+                  onReview
+                    ? "px-5 py-2 bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg rounded-lg shadow-sm transition-all flex items-center gap-1.5"
+                    : "px-5 py-2 bg-primary text-on-primary font-label-lg text-label-lg rounded-lg shadow-sm flex items-center gap-1.5 opacity-50 cursor-not-allowed pointer-events-none"
+                }
                 data-testid="review-trigger"
               >
                 <MaterialSymbol name="rate_review" size="[18px]" />
@@ -322,8 +350,15 @@ export function OrderCard({
           {(status === 'CANCELLED' || status === 'CANCELLED_TIMEOUT' || status === 'CANCELLED_USER') && (
             <button
               type="button"
+              disabled={!onReorder}
+              aria-disabled={!onReorder || undefined}
+              title={!onReorder ? "Tính năng sắp ra mắt" : undefined}
               onClick={onReorder}
-              className="px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors"
+              className={
+                onReorder
+                  ? "px-4 py-2 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors"
+                  : "px-4 py-2 bg-surface-container-low text-on-surface font-label-lg text-label-lg rounded-lg opacity-50 cursor-not-allowed pointer-events-none"
+              }
             >
               {t('reorder')}
             </button>

@@ -8,26 +8,18 @@ import userEvent from "@testing-library/user-event";
 import { FlashSaleReminderButton } from "./FlashSaleReminderButton";
 
 describe("FlashSaleReminderButton", () => {
-  it("renders 'Nhắc tôi' label by default", () => {
+  it("renders disabled 'Nhắc tôi' button with opacity-50", () => {
     render(<FlashSaleReminderButton />);
-    expect(screen.getByText(/nhắc tôi/i)).toBeInTheDocument();
+    const btn = screen.getByRole("button", { name: /nhắc tôi/i });
+    expect(btn).toBeDisabled();
+    expect(btn.className).toContain("opacity-50");
   });
 
-  it("toggles to 'Đã đặt nhắc hẹn' after click", async () => {
+  it("does not toggle to 'Đã đặt nhắc hẹn' on click when disabled", async () => {
     const user = userEvent.setup();
     render(<FlashSaleReminderButton />);
     const btn = screen.getByRole("button", { name: /nhắc tôi/i });
     await user.click(btn);
-    expect(screen.getByText(/đã đặt nhắc hẹn/i)).toBeInTheDocument();
-  });
-
-  it("toggles back to 'Nhắc tôi' on second click", async () => {
-    const user = userEvent.setup();
-    render(<FlashSaleReminderButton />);
-    const btn = screen.getByRole("button", { name: /nhắc tôi/i });
-    await user.click(btn);
-    const btn2 = screen.getByRole("button", { name: /đã đặt nhắc hẹn/i });
-    await user.click(btn2);
-    expect(screen.getByText(/nhắc tôi/i)).toBeInTheDocument();
+    expect(screen.queryByText(/đã đặt nhắc hẹn/i)).not.toBeInTheDocument();
   });
 });

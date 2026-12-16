@@ -120,13 +120,13 @@ describe("StorefrontHeader – nav pill active detection", () => {
       .filter((l) => l.getAttribute("aria-current") === "page");
     expect(pillsWithAriaCurrent).toHaveLength(0);
 
-    const featuredLink = screen.getByRole("link", { name: /Thương hiệu nổi bật/i });
-    expect(featuredLink).not.toHaveAttribute("aria-current");
-    expect(featuredLink.className).not.toContain("bg-primary");
+    const featuredPill = screen.getByText(/Thương hiệu nổi bật/i).closest("[aria-disabled='true']");
+    expect(featuredPill).toBeInTheDocument();
+    expect(featuredPill?.className).not.toContain("bg-primary");
 
-    const bestSellersLink = screen.getByRole("link", { name: /Bán chạy/i });
-    expect(bestSellersLink).not.toHaveAttribute("aria-current");
-    expect(bestSellersLink.className).not.toContain("bg-primary");
+    const bestSellersPill = screen.getByText(/Bán chạy/i).closest("[aria-disabled='true']");
+    expect(bestSellersPill).toBeInTheDocument();
+    expect(bestSellersPill?.className).not.toContain("bg-primary");
   });
 
   it("does not highlight any nav item when activeNav is null", () => {
@@ -136,22 +136,6 @@ describe("StorefrontHeader – nav pill active detection", () => {
       .getAllByRole("link")
       .filter((l) => l.getAttribute("aria-current") === "page");
     expect(pillsWithAriaCurrent).toHaveLength(0);
-  });
-
-  it("highlights Thương hiệu nổi bật when on /maintenance?feature=featured-brands", () => {
-    mockUsePathname.mockReturnValue("/maintenance?feature=featured-brands");
-    withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Thương hiệu nổi bật/i });
-    expect(link).toHaveAttribute("aria-current", "page");
-    expect(link.className).toContain("bg-primary");
-  });
-
-  it("highlights Bán chạy when on /maintenance?feature=best-sellers", () => {
-    mockUsePathname.mockReturnValue("/maintenance?feature=best-sellers");
-    withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Bán chạy/i });
-    expect(link).toHaveAttribute("aria-current", "page");
-    expect(link.className).toContain("bg-primary");
   });
 });
 
@@ -209,7 +193,7 @@ describe("StorefrontHeader – renders all sections", () => {
     // Test này cũng guard chống ai đó vô tình bỏ class text-label-lg
     // (font-size) khỏi 1 nav-pill nào đó — bug mà user đã report qua
     // DevTools (có thể do browser cache CSS cũ hoặc thật sự thiếu).
-    withProviders(<StorefrontHeader />);
+    const { container } = withProviders(<StorefrontHeader />);
     const navTextLabels = [
       "Trang chủ",
       "Flash Sale",
@@ -218,13 +202,10 @@ describe("StorefrontHeader – renders all sections", () => {
       "Bán chạy",
       "Voucher & Khuyến mãi",
     ];
+    const nav = container.querySelector("nav");
+    const navItems = Array.from(nav?.querySelectorAll("a, span[aria-disabled='true']") ?? []);
     const pills = navTextLabels
-      .map((label) => {
-        const matches = screen.getAllByRole("link").filter((l) =>
-          l.textContent?.includes(label)
-        );
-        return matches[0];
-      })
+      .map((label) => navItems.find((el) => el.textContent?.includes(label)) as HTMLElement | undefined)
       .filter((p): p is HTMLElement => p !== undefined);
     expect(pills).toHaveLength(6);
     pills.forEach((p, i) => {
@@ -514,10 +495,12 @@ describe("StorefrontHeader – placeholder links (no href='#')", () => {
     expect(deadLinks, `Found dead links: ${deadLinks.length}`).toHaveLength(0);
   });
 
-  it("link Tải ứng dụng dẫn về /maintenance?feature=download-app", () => {
+  it("Tải ứng dụng bị làm mờ và vô hiệu hóa (aria-disabled)", () => {
     withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Tải ứng dụng/i });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=download-app");
+    const el = screen.getByText(/Tải ứng dụng/i).closest("[aria-disabled='true']");
+    expect(el).toBeInTheDocument();
+    expect(el?.className).toContain("opacity-50");
+    expect(el?.className).toContain("pointer-events-none");
   });
 
   it("link Thông báo dẫn về /account/notifications", () => {
@@ -526,30 +509,23 @@ describe("StorefrontHeader – placeholder links (no href='#')", () => {
     expect(link).toHaveAttribute("href", "/account/notifications");
   });
 
-  it("link Trở thành người bán dẫn về /maintenance?feature=seller-register", () => {
+  it("Trở thành người bán, Facebook, Zalo, Ngôn ngữ bị làm mờ và vô hiệu hóa", () => {
     withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", {
-      name: /Trở thành Người bán Vibe Mart/i,
-    });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=seller-register");
+    for (const label of [/Trở thành Người bán Vibe Mart/i, /^Facebook$/i, /^Zalo$/i, /Tiếng Việt/i]) {
+      const el = screen.getByText(label).closest("[aria-disabled='true']");
+      expect(el).toBeInTheDocument();
+      expect(el?.className).toContain("opacity-50");
+    }
   });
 
-  it("nav pill 'Hàng mới về' (Danh mục) dẫn về /maintenance?feature=category", () => {
+  it("nav pills chưa ra mắt ('Hàng mới về', 'Thương hiệu nổi bật', 'Bán chạy') bị làm mờ và vô hiệu hóa", () => {
     withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Hàng mới về/i });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=category");
-  });
-
-  it("nav pill 'Thương hiệu nổi bật' dẫn về /maintenance?feature=featured-brands", () => {
-    withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Thương hiệu nổi bật/i });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=featured-brands");
-  });
-
-  it("nav pill 'Bán chạy' dẫn về /maintenance?feature=best-sellers", () => {
-    withProviders(<StorefrontHeader />);
-    const link = screen.getByRole("link", { name: /Bán chạy/i });
-    expect(link).toHaveAttribute("href", "/maintenance?feature=best-sellers");
+    for (const label of [/Hàng mới về/i, /Thương hiệu nổi bật/i, /Bán chạy/i]) {
+      const el = screen.getByText(label).closest("[aria-disabled='true']");
+      expect(el).toBeInTheDocument();
+      expect(el?.className).toContain("opacity-50");
+      expect(el?.className).toContain("pointer-events-none");
+    }
   });
 
   it("avatar trigger (khi auth) là button dropdown, không phải link", () => {
