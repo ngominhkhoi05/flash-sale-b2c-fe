@@ -269,6 +269,23 @@ async function refreshAccessToken(): Promise<string | null> {
   return token;
 }
 
+/**
+ * Refresh thất bại. Nếu refresh token trong storage đã khác token vừa gửi thì
+ * tab khác vừa xoay vòng thành công (BE chỉ cho 1 request thắng; localStorage
+ * dùng chung giữa các tab) → KHÔNG xoá cặp token mới đó, dùng luôn access
+ * token hiện tại. Ngược lại mới coi là hết phiên: xoá token, trả null.
+ */
+function onRefreshFailed(sentRefreshToken: string): string | null {
+  const currentRefresh = getRefreshToken();
+  const currentAccess = getAccessToken();
+  if (currentRefresh && currentRefresh !== sentRefreshToken && currentAccess) {
+    return currentAccess;
+  }
+  clearAccessToken();
+  clearRefreshToken();
+  return null;
+}
+
 async function exchangeRefreshToken(refreshToken: string): Promise<string | null> {
   try {
     const url = buildUrl("/api/v1/auth/refresh-token");
@@ -281,11 +298,7 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string | null
       body: JSON.stringify({ refreshToken }),
     });
 
-    if (!res.ok) {
-      clearAccessToken();
-      clearRefreshToken();
-      return null;
-    }
+    if (!res.ok) return onRefreshFailed(refreshToken);
 
     const payload = (await res.json()) as BackendEnvelope<{
       accessToken?: string;
@@ -305,13 +318,9 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string | null
       return newAccessToken;
     }
 
-    clearAccessToken();
-    clearRefreshToken();
-    return null;
+    return onRefreshFailed(refreshToken);
   } catch {
-    clearAccessToken();
-    clearRefreshToken();
-    return null;
+    return onRefreshFailed(refreshToken);
   }
 }
 

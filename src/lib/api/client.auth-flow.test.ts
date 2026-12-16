@@ -312,3 +312,58 @@ describe("requestNewAccessToken – single-flight", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+// BE-7 (xoay vòng nguyên tử): 2 tab refresh cùng lúc → tab thua nhận 401.
+// localStorage dùng chung → tab thua KHÔNG được xoá token mới mà tab thắng vừa
+// lưu, cũng không phát session-expired; dùng token hiện tại để gọi lại.
+describe("apiFetch – 2 tab cùng refresh (tab này thua)", () => {
+  it("refresh 401 nhưng tab khác đã xoay token → giữ token mới, retry thành công, không session-expired", async () => {
+    const handler = vi.fn();
+    window.addEventListener("fs:session-expired", handler);
+    try {
+      const { client } = await load();
+      client.setAccessToken("old-access");
+      client.setRefreshToken("rt-1");
+
+      const fetchMock = vi.fn(async (url: string, init?: FetchInit) => {
+        if (url.includes("/auth/refresh-token")) {
+          // Tab kia thắng race: lưu cặp token mới vào localStorage dùng chung
+          window.localStorage.setItem("fs_access_token", "other-tab-access");
+          window.localStorage.setItem("fs_refresh_token", "rt-2");
+          return json(401, { code: "AUTH_401_REFRESH_TOKEN" });
+        }
+        if (authHeader(init) === "Bearer other-tab-access") return json(200, { data: "ok" });
+        return json(401, { code: "UNAUTHORIZED" });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await expect(client.apiFetch<string>("/api/v1/orders")).resolves.toBe("ok");
+      expect(client.getAccessToken()).toBe("other-tab-access");
+      expect(client.getRefreshToken()).toBe("rt-2");
+      expect(handler).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("fs:session-expired", handler);
+    }
+  });
+
+  it("refresh 401 và refresh token KHÔNG đổi → vẫn coi là hết phiên (xoá token + session-expired)", async () => {
+    const handler = vi.fn();
+    window.addEventListener("fs:session-expired", handler);
+    try {
+      const { client } = await load();
+      client.setAccessToken("old-access");
+      client.setRefreshToken("rt-1");
+      globalThis.fetch = vi.fn(async (url: string) =>
+        url.includes("/auth/refresh-token")
+          ? json(401, { code: "AUTH_401_REFRESH_TOKEN" })
+          : json(401, { code: "UNAUTHORIZED" }),
+      ) as unknown as typeof fetch;
+
+      await expect(client.apiFetch("/api/v1/orders")).rejects.toMatchObject({ status: 401 });
+      expect(client.getRefreshToken()).toBeNull();
+      expect(handler).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("fs:session-expired", handler);
+    }
+  });
+});
