@@ -56,11 +56,11 @@
 
 | # | Trạng thái | Lỗi | FE hiện tại | Spec thực tế | Vị trí | Test cần viết (RED trước) |
 |---|---|---|---|---|---|---|
-| 11 | ⬜ | Địa chỉ checkout trống tên, street `undefined` | `recipientName`, `street` | `AddressResponse`: `contactName`, `phone`, `province`, `district`, `ward`, `detailAddress`, `isDefault` | `features/checkout/api.ts:80-89`, `:147-158` | `getAddresses()` map đúng `contactName→recipientName`, `detailAddress→street`, `province→city` |
-| 12 | ⬜ | Voucher không có tên/mức giảm, không bao giờ hết hạn, `discountPercent*100` sai | `label, description, discountAmount, discountPercent, maxDiscount, minOrderValue, endDate` | `VoucherResponse`: `code, storeId, discountType, discountValue, minOrderAmount, maxDiscountAmount, totalQuantity, usedQuantity, userUsageLimit, startTime, endTime, status` | `features/checkout/api.ts:91-102`, `:160-200` | `adaptVoucher` cho `discountType` FIXED/PERCENT (xác minh giá trị enum thật bằng cách gọi `GET /vouchers/platform`), hết hạn theo `endTime`, `status != ACTIVE` → disabled, hết lượt (`usedQuantity >= totalQuantity`) → disabled |
-| 13 | ⬜ | Thành tiền dòng ở checkout `undefined` | `BackendCartItem.subtotal` | `CartItemResponse.itemSubtotal` | `features/checkout/api.ts:36-45`, `:149-160` | `adaptCartItem` lấy `itemSubtotal` |
-| 14 | ⬜ | `expiresAt` sau đặt đơn `undefined`; field đơn sai tên | `subtotal, shippingFee, discountAmount, paymentExpiry, price` | `OrderResponse`: `subtotalAmount, voucherDiscountAmount, totalAmount, expiresAt, paymentStatus, paymentUrl, qrCodeUrl`; `OrderItemResponse.priceAtPurchase, itemSubtotal` | `features/checkout/api.ts:115-140`, `:207-226` | `adaptOrderResponse` lấy `expiresAt`; `orderCode` nối bằng `","` (không có khoảng trắng) |
-| 15 | ⬜ | Idempotency không có tác dụng | header `X-Idempotency-Key` | `Idempotency-Key` (reserve). `POST /orders/checkout` không khai báo header | `features/flash-sale/api.ts:117-120`, `features/checkout/api.ts:452` | `reserveFlashSale` gửi header `Idempotency-Key`; test assert header name |
+| 11 | ✅ | Địa chỉ checkout trống tên, street `undefined` | `recipientName`, `street` | `AddressResponse`: `contactName`, `phone`, `province`, `district`, `ward`, `detailAddress`, `isDefault` | `features/checkout/api.ts:80-89`, `:147-158` | `getAddresses()` map đúng `contactName→recipientName`, `detailAddress→street`, `province→city` |
+| 12 | ✅ | Voucher không có tên/mức giảm, không bao giờ hết hạn, `discountPercent*100` sai | `label, description, discountAmount, discountPercent, maxDiscount, minOrderValue, endDate` | `VoucherResponse`: `code, storeId, discountType, discountValue, minOrderAmount, maxDiscountAmount, totalQuantity, usedQuantity, userUsageLimit, startTime, endTime, status` | `features/checkout/api.ts:91-102`, `:160-200` | `adaptVoucher` cho `discountType` FIXED/PERCENT (xác minh giá trị enum thật bằng cách gọi `GET /vouchers/platform`), hết hạn theo `endTime`, `status != ACTIVE` → disabled, hết lượt (`usedQuantity >= totalQuantity`) → disabled |
+| 13 | ✅ | Thành tiền dòng ở checkout `undefined` | `BackendCartItem.subtotal` | `CartItemResponse.itemSubtotal` | `features/checkout/api.ts:36-45`, `:149-160` | `adaptCartItem` lấy `itemSubtotal` |
+| 14 | ✅ | `expiresAt` sau đặt đơn `undefined`; field đơn sai tên | `subtotal, shippingFee, discountAmount, paymentExpiry, price` | `OrderResponse`: `subtotalAmount, voucherDiscountAmount, totalAmount, expiresAt, paymentStatus, paymentUrl, qrCodeUrl`; `OrderItemResponse.priceAtPurchase, itemSubtotal` | `features/checkout/api.ts:115-140`, `:207-226` | `adaptOrderResponse` lấy `expiresAt`; `orderCode` nối bằng `","` (không có khoảng trắng) |
+| 15 | ✅ | Idempotency không có tác dụng | header `X-Idempotency-Key` | `Idempotency-Key` (reserve). `POST /orders/checkout` không khai báo header | `features/flash-sale/api.ts:117-120`, `features/checkout/api.ts:452` | `reserveFlashSale` gửi header `Idempotency-Key`; test assert header name |
 
 > Kiểm tra thêm khi làm A: `features/cart/api.ts` đã đúng `itemSubtotal`, KHÔNG sửa. Không đổi tên field ở domain type FE (`CheckoutItem`, `Address`, `Voucher`) để không lan sang component — chỉ sửa adapter.
 
@@ -139,7 +139,7 @@ Q1–Q4 (BE) ──► D#5, D#6, E#20, E#21
 | Q3 | `GET /orders/{orderCode}/qr` có tự tạo phiên ZaloPay (có `qrCodeUrl`) hay FE phải gọi `POST /orders/{id}/payment/zalopay` trước? | E#20 | ⬜ |
 | Q4 | `by-code/{orderCode}/payment/zalopay/query` và `/payment/cod` có nhận CSV nhiều mã không? | E#21 | ⬜ |
 | Q5 | `PATCH /orders/{id}/payment-method` nhận những giá trị nào, có đổi trạng thái đơn không? | C#4 | ⬜ |
-| Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ⬜ (có thể tự xác minh bằng cách gọi API live) |
+| Q6 | Giá trị enum thật của `VoucherResponse.discountType`, `status` và `ActiveFlashSaleDto.slotStatus` | A#12, B#2 | ✅ Voucher (live 2026-12-16, phiên đăng nhập): `discountType` ∈ `FIXED` \| `FIXED_AMOUNT` \| `PERCENT` (PERCENT thang 0–100); `status` thấy `ACTIVE`; voucher quá `endTime` vẫn `ACTIVE`. ⬜ `slotStatus` chưa xác minh (Batch B) |
 
 ---
 
