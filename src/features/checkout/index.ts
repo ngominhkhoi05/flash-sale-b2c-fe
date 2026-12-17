@@ -57,6 +57,8 @@ export {
   useOrderPayment,
   useQueryZaloPayPayment,
   useQueryZaloPayPaymentByCode,
+  useZaloPayStatusSync,
+  ZALOPAY_SYNC_INTERVAL_MS,
   useOrderPaymentByCode,
 } from "./usePayment";
 export {

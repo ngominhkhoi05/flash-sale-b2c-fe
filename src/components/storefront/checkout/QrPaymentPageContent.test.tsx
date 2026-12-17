@@ -122,6 +122,7 @@ beforeEach(() => {
   }
   mockGetConfirmOrders.mockResolvedValue({ orders: [makeOrder()], serverOffsetMs: 0 });
   mockGetOrderForQr.mockResolvedValue(makeQr());
+  mockQueryZaloPay.mockResolvedValue({ orderId: 11, orderCode: "FS-A", status: "PENDING" });
 });
 
 afterEach(() => {
@@ -284,5 +285,60 @@ describe("QrPaymentPageContent — #20 / #21", () => {
     await waitFor(() => expect(mockQueryZaloPay).toHaveBeenCalledWith(11));
     await waitFor(() => expect(mockToastInfo).toHaveBeenCalledWith(qrT.pendingConfirmation));
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("QrPaymentPageContent — tự đồng bộ ZaloPay (callback không tới BE)", () => {
+  it("auto-queries ZaloPay without any click and goes to success once paid", async () => {
+    renderPage("FS-A");
+    await screen.findByTestId("qr-image");
+    await waitFor(() => expect(mockQueryZaloPay).toHaveBeenCalledWith(11));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Người dùng trả trên app ZaloPay: BE query thấy SUCCESS và xác nhận đơn.
+    mockQueryZaloPay.mockResolvedValue({ orderId: 11, orderCode: "FS-A", status: "SUCCESS" });
+    mockGetConfirmOrders.mockResolvedValue({
+      orders: [makeOrder({ status: "CONFIRMED", paymentStatus: "SUCCESS" })],
+      serverOffsetMs: 0,
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5_100);
+    });
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith(
+        `/checkout/success?orderCode=${encodeURIComponent("FS-A")}`,
+      ),
+    );
+  });
+
+  it("refetches order status right after ZaloPay reports SUCCESS", async () => {
+    mockQueryZaloPay.mockResolvedValue({ orderId: 11, orderCode: "FS-A", status: "SUCCESS" });
+    renderPage("FS-A");
+    await waitFor(() => expect(mockQueryZaloPay).toHaveBeenCalledWith(11));
+    // Không đợi chu kỳ polling 3s: SUCCESS → refetch trạng thái đơn ngay.
+    await waitFor(() => expect(mockGetConfirmOrders.mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("does not query ZaloPay before the QR (payment) is loaded", async () => {
+    mockGetOrderForQr.mockReturnValue(new Promise(() => {}));
+    renderPage("FS-A");
+    await screen.findByTestId("qr-loading");
+    await act(async () => {
+      vi.advanceTimersByTime(12_000);
+    });
+    expect(mockQueryZaloPay).not.toHaveBeenCalled();
+  });
+
+  it("does not query ZaloPay once the order is terminal", async () => {
+    mockGetConfirmOrders.mockResolvedValue({
+      orders: [makeOrder({ paymentStatus: "FAILED" })],
+      serverOffsetMs: 0,
+    });
+    renderPage("FS-A");
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    await act(async () => {
+      vi.advanceTimersByTime(12_000);
+    });
+    expect(mockQueryZaloPay).not.toHaveBeenCalled();
   });
 });

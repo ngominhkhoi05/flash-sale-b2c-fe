@@ -38,6 +38,8 @@ export const paymentKeys = {
     [...paymentKeys.all, orderId, "detail"] as const,
   byCode: (orderCode: string) =>
     [...paymentKeys.all, "byCode", orderCode, "detail"] as const,
+  zalopaySync: (orderId: number | null) =>
+    [...paymentKeys.all, orderId, "zalopay-sync"] as const,
 };
 
 // ─── useCreateZaloPayPayment ──────────────────────────────────────────────
@@ -154,6 +156,37 @@ export function useQueryZaloPayPayment() {
       qc.setQueryData(paymentKeys.detail(data.orderId), data);
       qc.setQueryData(paymentKeys.byCode(data.orderCode), data);
     },
+  });
+}
+
+/** Chu kỳ tự query ZaloPay khi đang chờ thanh toán (khớp khuyến nghị 1 lần / 5s của BE). */
+export const ZALOPAY_SYNC_INTERVAL_MS = 5_000;
+
+/**
+ * useQuery: tự đồng bộ trạng thái ZaloPay cho đơn đang chờ thanh toán.
+ *
+ * BE chỉ biết đơn đã trả khi ZaloPay gọi callback; nếu callback không tới được BE
+ * (callback URL không public, tunnel tắt...) thì đơn kẹt PENDING. Hook gọi
+ * `POST /orders/{id}/payment/zalopay/query` mỗi 5s để BE tự hỏi ZaloPay và cập nhật
+ * đơn; dừng khi SUCCESS. Chạy cả khi tab ẩn vì người dùng thường trả trên điện thoại.
+ *
+ * Chỉ bật khi payment ZaloPay đã tồn tại (QR đã tải): BE tạo payment mới nếu đơn
+ * chưa có, gọi song song với `/qr` có thể sinh 2 giao dịch.
+ */
+export function useZaloPayStatusSync(
+  orderId: number | null,
+  { enabled }: { enabled: boolean },
+) {
+  return useQuery({
+    queryKey: paymentKeys.zalopaySync(orderId),
+    queryFn: () => queryZaloPayPayment(orderId as number),
+    enabled: enabled && orderId !== null,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.status === "SUCCESS" ? false : ZALOPAY_SYNC_INTERVAL_MS,
+    refetchIntervalInBackground: true,
   });
 }
 
