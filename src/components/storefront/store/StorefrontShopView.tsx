@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { ErrorState } from "@/components/common/ErrorState";
@@ -19,8 +20,12 @@ interface PublicStoreDetail {
   logoUrl: string | null;
   description: string | null;
   status: string;
+  /** Hạng gian hàng từ BE — nhãn MALL chỉ dành cho OFFICIAL_MALL. */
+  tier?: StoreTier | null;
   createdAt: string;
 }
+
+type StoreTier = "NORMAL" | "PREFERRED" | "OFFICIAL_MALL";
 
 interface StoreProductItem {
   id: number;
@@ -50,6 +55,7 @@ interface StorefrontShopViewProps {
 }
 
 export function StorefrontShopView({ storeId }: StorefrontShopViewProps) {
+  const t = useTranslations("storefront.shop");
   const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [keyword, setKeyword] = useState("");
   const [isFollowed, setIsFollowed] = useState(false);
@@ -132,6 +138,7 @@ export function StorefrontShopView({ storeId }: StorefrontShopViewProps) {
   }
 
   const store = storeQuery.data;
+  const tier: StoreTier = store.tier ?? "NORMAL";
   const vouchers = vouchersQuery.data ?? [];
   const totalProducts = productsQuery.data?.totalElements ?? filteredProducts.length;
   const initials = store.storeName
@@ -176,9 +183,11 @@ export function StorefrontShopView({ storeId }: StorefrontShopViewProps) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h1 className="text-lg font-bold truncate">{store.storeName}</h1>
-                    <span className="px-2 py-0.5 rounded bg-red-600 text-[10px] font-black uppercase tracking-wider">
-                      MALL
-                    </span>
+                    {tier === "OFFICIAL_MALL" && (
+                      <span className="px-2 py-0.5 rounded bg-red-600 text-[10px] font-black uppercase tracking-wider">
+                        {t("mallBadge")}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-emerald-300 flex items-center gap-1 mt-0.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
@@ -227,7 +236,7 @@ export function StorefrontShopView({ storeId }: StorefrontShopViewProps) {
                 <MaterialSymbol name="verified" size="[22px]" className="text-emerald-600" />
                 <div>
                   <p className="text-xs text-on-surface-variant">Trạng thái</p>
-                  <p className="text-base font-bold text-emerald-700">Chính hãng</p>
+                  <p className="text-base font-bold text-emerald-700">{t(`tier.${tier}`)}</p>
                 </div>
               </div>
 

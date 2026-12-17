@@ -2,8 +2,8 @@
  * Unit tests cho mapToProductCardProps.
  *
  * Rule: test phải cover các branch quan trọng:
- *  - hasDiscount = true (minPrice < maxPrice) → price + originalPrice + discountPercent
- *  - hasDiscount = false (minPrice == maxPrice) → chỉ price, không có originalPrice
+ *  - minPrice < maxPrice là KHOẢNG GIÁ giữa các phân loại, KHÔNG phải giảm giá
+ *    → chỉ price = minPrice, không originalPrice / discountPercent (BE không có giá gốc)
  *  - maxPrice = 0 (edge case) → tránh chia cho 0
  *  - totalSold null/undefined → soldCount undefined
  *  - location = storeName
@@ -30,12 +30,12 @@ const baseProduct: RecommendedProductResponse = {
 };
 
 describe("mapToProductCardProps", () => {
-  it("maps minPrice → price and maxPrice → originalPrice when hasDiscount", () => {
+  it("maps minPrice → price and does not invent a discount from the variant price range", () => {
+    // 990.000₫ (50ml) .. 1.520.000₫ (200ml) is a price range, not a 35% sale.
     const props = mapToProductCardProps(baseProduct);
     expect(props.price).toBe(990000);
-    expect(props.originalPrice).toBe(1520000);
-    // (1520000 - 990000) / 1520000 = 0.3486... -> 35
-    expect(props.discountPercent).toBe(35);
+    expect(props.originalPrice).toBeUndefined();
+    expect(props.discountPercent).toBeUndefined();
   });
 
   it("omits originalPrice when minPrice == maxPrice (no discount)", () => {

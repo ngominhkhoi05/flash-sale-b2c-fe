@@ -919,6 +919,7 @@
         "viewShop": "Xem shop",
         "ratingPrefix": "★",
         "followersSuffix": "theo dõi",
+        "productsSuffix": "sản phẩm",
         "empty": "Hiện chưa có shop nổi bật nào"
       },
       "recommended": {
@@ -955,6 +956,14 @@
         "operationRules": "Quy chế hoạt động"
       },
       "copyright": "© 2026 Vibe Mart. Tất cả quyền được bảo lưu."
+    },
+    "shop": {
+      "mallBadge": "Mall",
+      "tier": {
+        "OFFICIAL_MALL": "Chính hãng",
+        "PREFERRED": "Shop yêu thích",
+        "NORMAL": "Đang hoạt động"
+      }
     }
   },
   "productDetail": {

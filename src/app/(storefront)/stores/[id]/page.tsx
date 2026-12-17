@@ -1,7 +1,7 @@
 import { StorefrontShopView } from "@/components/storefront/store/StorefrontShopView";
 
 export const metadata = {
-  title: "Gian hàng chính hãng – Vibe Mart",
+  title: "Gian hàng – Vibe Mart",
   description: "Xem thông tin gian hàng, voucher và toàn bộ sản phẩm của shop trên Vibe Mart.",
 };
 

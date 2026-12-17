@@ -15,9 +15,10 @@
  *    soldCount, location, ...).
  *
  * Mapping:
- *  - minPrice → price (giá bán hiện tại)
- *  - maxPrice → originalPrice (nếu khác minPrice, nghĩa là có discount)
- *  - discountPercent = round((max - min) / max * 100) nếu hasDiscount
+ *  - minPrice → price (giá thấp nhất trong các phân loại)
+ *  - minPrice..maxPrice là khoảng giá giữa các phân loại (vd 50ml / 200ml), KHÔNG phải
+ *    giảm giá → không set originalPrice / discountPercent. BE không trả giá gốc cho
+ *    sản phẩm thường; giảm giá thật (Flash Sale) hiển thị ở section riêng.
  *  - totalSold → soldCount
  *  - storeName → location
  *  - rating: BE chưa trả → undefined
@@ -30,21 +31,11 @@ import { imageUrlWithFallback } from "@/lib/images/with-fallback";
 export function mapToProductCardProps(
   product: RecommendedProductResponse,
 ): ProductCardBaseProps {
-  const hasDiscount =
-    product.maxPrice > product.minPrice && product.maxPrice > 0;
-  const discountPercent = hasDiscount
-    ? Math.round(
-        ((product.maxPrice - product.minPrice) / product.maxPrice) * 100,
-      )
-    : undefined;
-
   return {
     imageUrl: imageUrlWithFallback(product.imageUrl, "product"),
     imageAlt: product.name,
     title: product.name,
     price: product.minPrice,
-    originalPrice: hasDiscount ? product.maxPrice : undefined,
-    discountPercent,
     rating: undefined, // BE chưa trả rating
     soldCount: product.totalSold ?? undefined,
     location: product.storeName,

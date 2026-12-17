@@ -34,13 +34,11 @@ describe("SearchProductGrid", () => {
       </TestWrapper>,
     );
 
-    // Discount variant renders both price + originalPrice (line-through).
-    // 990.000₫ — formatted price (FE formatVND with vi locale, no space before ₫)
+    // 990.000₫ — lowest variant price (FE formatVND with vi locale, no space before ₫)
     expect(screen.getByText("990.000₫")).toBeInTheDocument();
-    // Original price 1.520.000₫ (rendered as <span class="line-through">)
-    expect(screen.getByText("1.520.000₫")).toBeInTheDocument();
-    // Discount pill -35%
-    expect(screen.getByText("-35%")).toBeInTheDocument();
+    // 990.000₫..1.520.000₫ is a variant price range, not a sale: no line-through price, no -35% pill.
+    expect(screen.queryByText("1.520.000₫")).not.toBeInTheDocument();
+    expect(screen.queryByText("-35%")).not.toBeInTheDocument();
     // Sold count formatted (1,8k for 1800)
     expect(screen.getByText(/Đã bán\s+1[,.]?8k/i)).toBeInTheDocument();
     // Store name appears as location
@@ -76,7 +74,7 @@ describe("SearchProductGrid", () => {
     expect(screen.getByText("Voucher")).toBeInTheDocument();
   });
 
-  it("renders discount variant when has discount and no label", () => {
+  it("does not render a discount pill for a variant price range without label", () => {
     render(
       <TestWrapper>
         <SearchProductGrid
@@ -84,8 +82,8 @@ describe("SearchProductGrid", () => {
         />
       </TestWrapper>,
     );
-    // -35% discount pill from ProductCardDiscount variant
-    expect(screen.getByText("-35%")).toBeInTheDocument();
+    // min < max only means variants cost differently — BE has no original/sale price here.
+    expect(screen.queryByText(/-\d+%/)).not.toBeInTheDocument();
   });
 
   it("renders default variant when no discount and no label", () => {

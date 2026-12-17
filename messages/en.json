@@ -919,6 +919,7 @@
         "viewShop": "View shop",
         "ratingPrefix": "★",
         "followersSuffix": "followers",
+        "productsSuffix": "products",
         "empty": "No featured stores available"
       },
       "recommended": {
@@ -955,6 +956,14 @@
         "operationRules": "Operation Rules"
       },
       "copyright": "© 2026 Vibe Mart. All rights reserved."
+    },
+    "shop": {
+      "mallBadge": "Mall",
+      "tier": {
+        "OFFICIAL_MALL": "Official",
+        "PREFERRED": "Preferred shop",
+        "NORMAL": "Active"
+      }
     }
   },
   "productDetail": {
