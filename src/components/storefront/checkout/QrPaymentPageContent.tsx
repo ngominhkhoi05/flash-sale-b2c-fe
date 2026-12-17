@@ -10,6 +10,8 @@
  *  - Countdown theo giờ server (`serverOffsetMs`) (#26).
  *  - Mock chỉ khi `isMockMode()`; tải → Skeleton; lỗi → ErrorState (#8).
  *  - WS `PAYMENT_STATUS_CHANGED` chỉ là thông báo → refetch REST (rule WS).
+ *  - Tự query ZaloPay mỗi 5s cho đơn đang trả (useZaloPayStatusSync): callback ZaloPay
+ *    có thể không tới BE, khi đó `/orders/by-codes` mãi PENDING dù đã trả.
  */
 "use client";
 
@@ -23,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QrPaymentModule } from "@/components/storefront/checkout/QrPaymentModule";
 import { mockQrOrderDetail } from "@/features/checkout/mocks";
 import { useOrderForQr } from "@/features/checkout/hooks";
-import { useQueryZaloPayPayment } from "@/features/checkout/usePayment";
+import { useQueryZaloPayPayment, useZaloPayStatusSync } from "@/features/checkout/usePayment";
 import { useConfirmCodPayments, useConfirmOrders } from "@/features/orders/hooks";
 import { resolveQrPaymentState, type ConfirmOrdersData } from "@/features/orders/types";
 import { useFlashSaleWs } from "@/hooks/useFlashSaleWs";
@@ -80,6 +82,10 @@ export function QrPaymentPageContent({ orderCode }: QrPaymentPageContentProps) {
 
   const qrQuery = useOrderForQr(current?.orderCode ?? "");
   const queryMut = useQueryZaloPayPayment();
+  // Chỉ bật khi QR đã tải (payment đã tồn tại) để không tạo trùng giao dịch ZaloPay.
+  const zaloPaySync = useZaloPayStatusSync(current?.id ?? null, {
+    enabled: !mockMode && !!qrQuery.data?.qrCodeUrl,
+  });
   const codMut = useConfirmCodPayments();
 
   const redirect = useCallback(
@@ -111,6 +117,12 @@ export function QrPaymentPageContent({ orderCode }: QrPaymentPageContentProps) {
 
   // WS chỉ là notification → refetch REST.
   const refetchStatus = statusQuery.refetch;
+
+  // ZaloPay báo đã trả → BE đã cập nhật đơn; refetch ngay thay vì chờ chu kỳ polling.
+  const zaloPaySyncStatus = zaloPaySync.data?.status;
+  useEffect(() => {
+    if (zaloPaySyncStatus === "SUCCESS") void refetchStatus();
+  }, [zaloPaySyncStatus, refetchStatus]);
   useFlashSaleWs(
     useMemo(
       () => ({

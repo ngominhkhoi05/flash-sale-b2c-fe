@@ -122,6 +122,8 @@ import {
   useCreateZaloPayPayment,
   useOrderPayment,
   useQueryZaloPayPayment,
+  useZaloPayStatusSync,
+  ZALOPAY_SYNC_INTERVAL_MS,
 } from "./usePayment";
 
 describe("payment hooks — paymentKeys factory", () => {
@@ -280,5 +282,53 @@ describe("payment hooks — useQueryZaloPayPayment", () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+describe("payment hooks — useZaloPayStatusSync", () => {
+  // Callback ZaloPay không tới được BE (vd tunnel ngrok tắt) → FE phải tự hỏi
+  // BE query ZaloPay định kỳ, nếu không đơn đã trả vẫn kẹt "Chờ thanh toán".
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("queries ZaloPay for the order right away and keeps syncing while PENDING", async () => {
+    mockQueryZaloPayPayment.mockResolvedValue(PENDING_PAYMENT);
+    const { wrapper } = withQueryClient();
+    renderHook(() => useZaloPayStatusSync(ORDER_ID, { enabled: true }), { wrapper });
+
+    await waitFor(() => expect(mockQueryZaloPayPayment).toHaveBeenCalledWith(ORDER_ID));
+    await act(async () => {
+      vi.advanceTimersByTime(ZALOPAY_SYNC_INTERVAL_MS + 100);
+    });
+    await waitFor(() => expect(mockQueryZaloPayPayment).toHaveBeenCalledTimes(2));
+  });
+
+  it("stops syncing once ZaloPay reports SUCCESS", async () => {
+    mockQueryZaloPayPayment.mockResolvedValue(SUCCESS_PAYMENT);
+    const { wrapper } = withQueryClient();
+    const { result } = renderHook(
+      () => useZaloPayStatusSync(ORDER_ID, { enabled: true }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.data?.status).toBe("SUCCESS"));
+    await act(async () => {
+      vi.advanceTimersByTime(ZALOPAY_SYNC_INTERVAL_MS * 3);
+    });
+    expect(mockQueryZaloPayPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not query when disabled or without an order id", async () => {
+    const { wrapper } = withQueryClient();
+    renderHook(() => useZaloPayStatusSync(ORDER_ID, { enabled: false }), { wrapper });
+    renderHook(() => useZaloPayStatusSync(null, { enabled: true }), { wrapper });
+    await act(async () => {
+      vi.advanceTimersByTime(ZALOPAY_SYNC_INTERVAL_MS * 2);
+    });
+    expect(mockQueryZaloPayPayment).not.toHaveBeenCalled();
   });
 });
