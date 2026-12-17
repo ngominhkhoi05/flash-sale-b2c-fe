@@ -94,6 +94,16 @@ describe("RecommendedSection (using useRecommendedProducts)", () => {
     expect(screen.getByText("Product 2")).toBeInTheDocument();
   });
 
+  it("shows the lowest variant price without a fake discount (min..max is a price range)", async () => {
+    // buildProduct: 99.000₫ .. 199.000₫ across variants — not a 50% sale.
+    mockData.value = { forYou: [buildProduct(1, "Serum Vitamin C")], bestSellers: [], hotDeals: [] };
+    const { container } = renderWithProviders(<RecommendedSection />);
+    await waitFor(() => expect(screen.getByText("Serum Vitamin C")).toBeInTheDocument());
+    expect(container.textContent).toContain("99.000");
+    expect(container.textContent).not.toContain("199.000");
+    expect(container.textContent).not.toMatch(/-\s?50\s?%/);
+  });
+
   it("does not display 'for_you' badge on product cards even if label is 'for_you'", async () => {
     mockData.value = {
       forYou: [

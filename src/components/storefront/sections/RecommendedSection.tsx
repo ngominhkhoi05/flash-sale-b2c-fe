@@ -123,7 +123,6 @@ export function RecommendedSection() {
         {!isLoading && !isError && products.length > 0 &&
           products.map((product) => {
             const props = mapToProductCardProps(product);
-            const hasDiscount = product.minPrice < product.maxPrice;
             // Key phải unique & ổn định giữa các tab — dùng `${activeTab}-${id}`
             // để khi switch tab React biết card nào là card nào (tránh remount
             // ngoài ý muốn khi 2 tab có chung id nhưng nội dung khác nhau).
@@ -159,13 +158,6 @@ export function RecommendedSection() {
                     {...props}
                     voucherLabel={displayLabel}
                   />
-                </Link>
-              );
-            }
-            if (hasDiscount && props.discountPercent) {
-              return (
-                <Link key={cardKey} href={`/products/${product.id}`}>
-                  <ProductCard variant="discount" {...props} />
                 </Link>
               );
             }

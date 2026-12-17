@@ -71,14 +71,11 @@ export function SearchProductGrid({
     >
       {items.map((item) => {
         const cardProps = mapToProductCardProps(item);
-        const hasDiscount =
-          item.maxPrice > item.minPrice && item.maxPrice > 0;
         // Chọn variant theo label (giống RecommendedSection)
         //  - label === "freeship" → freeship variant
         //  - label === "voucher" (hoặc label khác "freeship") → voucher variant
-        //  - hasDiscount → discount variant
-        //  - default → default variant
-        let variant: "default" | "discount" | "voucher" | "freeship" = "default";
+        //  - default → default variant (minPrice..maxPrice là khoảng giá, không phải giảm giá)
+        let variant: "default" | "voucher" | "freeship" = "default";
         let voucherLabel: string | undefined;
         const rawLabel = item.label?.trim();
         const isTabSlug =
@@ -99,8 +96,6 @@ export function SearchProductGrid({
                 : effectiveLabel.toLowerCase() === "hot_deal"
                   ? "Hot Deal"
                   : effectiveLabel;
-        } else if (hasDiscount && cardProps.discountPercent) {
-          variant = "discount";
         }
 
         return (
