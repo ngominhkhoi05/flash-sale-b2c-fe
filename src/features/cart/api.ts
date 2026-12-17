@@ -18,9 +18,10 @@ import { apiFetch } from "@/lib/api";
 
 // ─── Backend Response Types (khớp Swagger 2026-10-14) ──────────────────────────
 
-/** CartItemResponse từ backend */
+/** CartItemResponse từ backend (khớp CartItemResponse.java). */
 export interface BackendCartItem {
   id: number;
+  productId: number;
   variantId: number;
   sku: string;
   storeId: number;
@@ -29,25 +30,41 @@ export interface BackendCartItem {
   variantName: string;
   imageUrl: string | null;
   price: number;
+  /** Tồn kho hiện tại của variant — FE chặn tăng vượt tồn kho. */
+  stockQuantity: number;
   quantity: number;
   itemSubtotal: number;
 }
 
-/** CartStoreGroupResponse từ backend — 4 fields đúng */
+/** CartStoreGroupResponse từ backend (khớp CartStoreGroupResponse.java). */
 export interface BackendCartStoreGroup {
   storeId: number;
   storeName: string;
+  /** "OfficialMall" | "Mall" | "" */
+  storeBadge: string;
+  /** Vd "Giao vào 19 Th12 - 21 Th12" (BE format sẵn). */
+  estimatedDeliveryLabel: string;
+  shippingMethodLabel: string;
+  /** Phí ship của shop (0 = miễn phí, theo ngưỡng freeship BE). */
+  shippingFee: number;
   items: BackendCartItem[];
   storeSubtotal: number;
 }
 
-/** CartResponse từ backend — 5 fields đúng */
+/** CartResponse từ backend (khớp CartResponse.java). */
 export interface BackendCartResponse {
   id: number;
   userId: number;
   storeGroups: BackendCartStoreGroup[];
   totalItems: number;
+  /** Tổng tiền hàng (chưa gồm ship). */
+  subtotal: number;
+  totalShippingFee: number;
+  /** subtotal + totalShippingFee — số tiền hiển thị "Tổng thanh toán". */
+  totalAmount: number;
+  /** Legacy: BE set = subtotal (KHÔNG gồm ship). Dùng totalAmount để hiển thị tổng. */
   grandTotal: number;
+  vibeCareFeePerOrder: number;
 }
 
 // ─── Request Types ────────────────────────────────────────────────────────────
@@ -132,16 +149,14 @@ export async function updateCartItem(
  * DELETE /api/v1/cart/items/{itemId}
  *
  * Xóa một sản phẩm khỏi giỏ hàng.
- * Backend trả về ApiResponse<CartResponse> (full cart sau khi xóa).
+ * Backend trả về ApiResponse<Void> (data = null) — hook tự invalidate để refetch.
  *
  * Error codes:
  * - 404 CART_ITEM_404 → Không tìm thấy sản phẩm trong giỏ hàng
  * - 403 CART_403 → Không có quyền thao tác trên mục này
  */
-export async function removeCartItem(
-  itemId: number
-): Promise<BackendCartResponse> {
-  return apiFetch<BackendCartResponse>(
+export async function removeCartItem(itemId: number): Promise<void> {
+  return apiFetch<void>(
     `/api/v1/cart/items/${itemId}`,
     { method: "DELETE" }
   );
@@ -151,7 +166,7 @@ export async function removeCartItem(
  * DELETE /api/v1/cart
  *
  * Xóa toàn bộ giỏ hàng.
- * Backend trả về 204 No Content.
+ * Backend trả về 200 ApiResponse<Void> (data = null).
  */
 export async function clearCart(): Promise<void> {
   return apiFetch<void>("/api/v1/cart", {

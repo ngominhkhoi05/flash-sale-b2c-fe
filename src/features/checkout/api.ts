@@ -16,6 +16,7 @@
  * snapshot. Payment method is NOT in submit body — ZaloPay handles it.
  */
 import Decimal from "decimal.js";
+import { selectCartItems } from "@/features/cart/selection";
 import { apiFetch } from "@/lib/api";
 import { formatVND } from "@/lib/format";
 import type {
@@ -524,13 +525,20 @@ export async function submitOrder(
 /**
  * getCheckout – builds CheckoutData from cart + addresses.
  * This replaces the non-existent /checkout endpoint.
+ *
+ * 2026-12-17: `itemIds` = cart item id user chọn ở /cart (`?items=`).
+ * `null`/không truyền → cả giỏ. Lọc + tính lại tổng bằng `selectCartItems`
+ * (dùng chung với /cart để 2 trang cùng số).
  */
-export async function getCheckout(): Promise<CheckoutData> {
+export async function getCheckout(
+  itemIds: number[] | null = null,
+): Promise<CheckoutData> {
   const [cart, addresses] = await Promise.all([
     getCart(),
     getAddresses(),
   ]);
-  return adaptCartToCheckout(cart, addresses, "ZALOPAY");
+  const selected = selectCartItems(cart, itemIds ? new Set(itemIds) : null);
+  return adaptCartToCheckout(selected, addresses, "ZALOPAY");
 }
 
 // ─── QR payment page data layer ───────────────────────────────────────────

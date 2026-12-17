@@ -23,6 +23,7 @@ import type { BackendCartItem } from "@/features/cart";
 
 const MOCK_ITEM: BackendCartItem = {
   id: 101,
+  productId: 301,
   variantId: 201,
   sku: "SKU-001",
   storeId: 10,
@@ -31,6 +32,7 @@ const MOCK_ITEM: BackendCartItem = {
   variantName: "Đen / L",
   imageUrl: "https://example.com/item.jpg",
   price: 200000,
+  stockQuantity: 10,
   quantity: 2,
   itemSubtotal: 400000,
 };
@@ -118,7 +120,8 @@ describe("CartItemRow", () => {
 
     fireEvent.blur(qtyInput);
     expect(onRemove).toHaveBeenCalledTimes(1);
-    expect(onChangeQuantity).toHaveBeenCalledWith(0);
+    // Không gọi thêm onChangeQuantity(0) — tránh DELETE 2 lần (lần 2 BE trả 404).
+    expect(onChangeQuantity).not.toHaveBeenCalled();
   });
 
   it("nếu về 0 khi nhấn Enter -> gọi onRemove để xoá khỏi giỏ hàng", () => {
@@ -181,5 +184,41 @@ describe("CartItemRow", () => {
     const removeBtn = screen.getByRole("button", { name: /Xoá|Xóa/ });
     await user.click(removeBtn);
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Tồn kho (BE trả stockQuantity) ────────────────────────────────────
+  it("disabled nút tăng khi quantity đã bằng tồn kho", () => {
+    renderRow({ item: { ...MOCK_ITEM, quantity: 10, stockQuantity: 10 } });
+    expect(screen.getByRole("button", { name: /Tăng số lượng/ })).toBeDisabled();
+  });
+
+  it("nhập vượt tồn kho -> kẹp về tồn kho và gọi onChangeQuantity(stock)", () => {
+    const { onChangeQuantity } = renderRow();
+    const qtyInput = screen.getByTestId("cart-item-qty");
+    fireEvent.change(qtyInput, { target: { value: "99" } });
+    fireEvent.blur(qtyInput);
+    expect(onChangeQuantity).toHaveBeenCalledWith(10);
+    expect(qtyInput).toHaveValue("10");
+  });
+
+  it("hiển thị cảnh báo khi tồn kho thấp", () => {
+    renderRow({ item: { ...MOCK_ITEM, stockQuantity: 3 } });
+    expect(screen.getByText(/Chỉ còn 3 sản phẩm/)).toBeInTheDocument();
+  });
+
+  it("tên sản phẩm là link tới trang chi tiết sản phẩm", () => {
+    renderRow();
+    const link = screen.getByRole("link", { name: "Áo Thun Unisex" });
+    expect(link).toHaveAttribute("href", "/products/301");
+  });
+
+  it("nhấn Enter chỉ gửi cập nhật 1 lần (không commit lại khi blur)", async () => {
+    const user = userEvent.setup();
+    const { onChangeQuantity } = renderRow();
+    const qtyInput = screen.getByTestId("cart-item-qty");
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "5{Enter}");
+    expect(onChangeQuantity).toHaveBeenCalledTimes(1);
+    expect(onChangeQuantity).toHaveBeenCalledWith(5);
   });
 });

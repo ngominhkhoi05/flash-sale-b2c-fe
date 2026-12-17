@@ -14,12 +14,27 @@
  * empty state tại /checkout (không redirect /cart, theo quyết định user 2026-10-18).
  */
 import { CheckoutPageContent } from "@/components/storefront/checkout/CheckoutPageContent";
+import { parseSelectedItemIds } from "@/features/cart/selection";
 
 export const metadata = {
   title: "Thanh toán – Vibe Mart",
   description: "Hoàn tất đơn hàng Vibe Mart của bạn.",
 };
 
-export default function CheckoutPage() {
-  return <CheckoutPageContent />;
+type SearchParams = Promise<{ items?: string | string[] }>;
+
+/**
+ * 2026-12-17: `?items=<cartItemId,...>` từ /cart = chỉ thanh toán các item đã
+ * chọn. Thiếu/không hợp lệ → null = cả giỏ (hành vi cũ). Next 16: searchParams
+ * là Promise.
+ */
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams?: SearchParams;
+}) {
+  const params = searchParams ? await searchParams : undefined;
+  return (
+    <CheckoutPageContent selectedItemIds={parseSelectedItemIds(params?.items)} />
+  );
 }

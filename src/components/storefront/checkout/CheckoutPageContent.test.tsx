@@ -31,7 +31,7 @@ vi.mock("@/features/checkout", async () => {
     );
   return {
     ...actual,
-    useCheckout: () => mockUseCheckout(),
+    useCheckout: (...args: unknown[]) => mockUseCheckout(...args),
     useApplyVoucherMutation: () => mockUseApplyVoucher,
     useSubmitOrderMutation: () => mockUseSubmitOrder,
     useAvailableVouchers: (...args: unknown[]) => mockUseAvailableVouchers(...args),
@@ -461,5 +461,29 @@ describe("CheckoutPageContent — Batch D", () => {
 
     expect(mockToastError).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/orders");
+  });
+});
+
+describe("CheckoutPageContent — chỉ thanh toán item đã chọn (2026-12-17)", () => {
+  it("truyền selectedItemIds xuống useCheckout", () => {
+    mockUseCheckout.mockReturnValue({
+      data: HAS_ITEMS,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    withWrapper(<CheckoutPageContent selectedItemIds={[11, 12]} />);
+    expect(mockUseCheckout).toHaveBeenCalledWith(true, [11, 12]);
+  });
+
+  it("không có selectedItemIds -> useCheckout cả giỏ (null)", () => {
+    mockUseCheckout.mockReturnValue({
+      data: HAS_ITEMS,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    withWrapper(<CheckoutPageContent />);
+    expect(mockUseCheckout).toHaveBeenCalledWith(true, null);
   });
 });
