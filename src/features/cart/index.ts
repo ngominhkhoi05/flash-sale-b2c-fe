@@ -30,8 +30,17 @@ export {
   useUpdateCartItem,
   useRemoveCartItem,
   useClearCart,
+  useChangeCartItemVariant,
   useCartCount,
   cartKeys,
 } from "./hooks";
 
 export type { AddToCartRequest, UpdateCartItemRequest } from "./api";
+
+export {
+  SHIPPING_RULE,
+  shippingFeeFor,
+  parseSelectedItemIds,
+  serializeSelectedItemIds,
+  selectCartItems,
+} from "./selection";

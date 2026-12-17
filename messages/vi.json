@@ -418,8 +418,38 @@
           "CART_400_2": "Số lượng phải lớn hơn 0",
           "CART_403": "Bạn không có quyền thao tác với sản phẩm này",
           "CART_ITEM_404": "Sản phẩm không còn trong giỏ hàng"
-        }
-      }
+        },
+        "cleared": "Đã xoá toàn bộ giỏ hàng",
+        "variantChanged": "Đã đổi phân loại"
+      },
+      "titleCount": "({count} sản phẩm)",
+      "breadcrumbHome": "Trang chủ",
+      "subtotal": "Tạm tính",
+      "shippingFee": "Phí vận chuyển",
+      "freeShipping": "Miễn phí vận chuyển",
+      "shippingNote": "Phí vận chuyển tính riêng cho từng shop. Voucher áp dụng ở bước thanh toán.",
+      "lowStock": "Chỉ còn {count} sản phẩm",
+      "storeBadge": {
+        "OfficialMall": "Mall chính hãng",
+        "Mall": "Mall"
+      },
+      "clearAll": "Xoá tất cả",
+      "clearConfirmTitle": "Xoá toàn bộ giỏ hàng?",
+      "clearConfirmDescription": "Tất cả {count} sản phẩm sẽ bị xoá khỏi giỏ hàng. Không thể hoàn tác.",
+      "clearConfirm": "Xoá",
+      "cancel": "Huỷ",
+      "selectAll": "Chọn tất cả ({selected}/{total})",
+      "selectItem": "Chọn {name}",
+      "selectStore": "Chọn tất cả sản phẩm của {store}",
+      "noneSelected": "Vui lòng chọn sản phẩm để thanh toán",
+      "changeVariant": "Đổi phân loại: {name}",
+      "variantPickerTitle": "Chọn phân loại",
+      "currentVariant": "Đang chọn",
+      "outOfStock": "Hết hàng",
+      "variantStock": "Còn {count} sản phẩm",
+      "variantQtyAdjusted": "Số lượng sẽ điều chỉnh còn {count} theo tồn kho",
+      "variantLoadError": "Không tải được danh sách phân loại",
+      "confirm": "Xác nhận"
     },
     "checkout": {
       "confirm": {

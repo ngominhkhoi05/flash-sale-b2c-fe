@@ -27,9 +27,14 @@ const mockCart: BackendCartResponse = {
     {
       storeId: 2,
       storeName: "Shop ABC",
+      storeBadge: "",
+      estimatedDeliveryLabel: "Giao vào 19 Th12 - 21 Th12",
+      shippingMethodLabel: "Tiêu chuẩn",
+      shippingFee: 30000,
       items: [
         {
           id: 11,
+          productId: 7,
           variantId: 42,
           sku: "AT-DEN-M",
           storeId: 2,
@@ -38,6 +43,7 @@ const mockCart: BackendCartResponse = {
           variantName: "Đen, Size M",
           imageUrl: "https://example.com/img.jpg",
           price: 99000,
+          stockQuantity: 20,
           quantity: 2,
           itemSubtotal: 198000,
         },
@@ -46,7 +52,11 @@ const mockCart: BackendCartResponse = {
     },
   ],
   totalItems: 2,
+  subtotal: 198000,
+  totalShippingFee: 30000,
+  totalAmount: 228000,
   grandTotal: 198000,
+  vibeCareFeePerOrder: 15000,
 };
 
 describe("Cart API", () => {
@@ -99,7 +109,8 @@ describe("Cart API", () => {
 
   describe("removeCartItem", () => {
     it("should call DELETE /api/v1/cart/items/{itemId}", async () => {
-      mockApiFetch.mockResolvedValueOnce(mockCart);
+      // BE trả ApiResponse<Void> → apiFetch unwrap data = null/undefined.
+      mockApiFetch.mockResolvedValueOnce(undefined);
 
       const result = await removeCartItem(11);
 
@@ -109,7 +120,7 @@ describe("Cart API", () => {
           method: "DELETE",
         })
       );
-      expect(result).toEqual(mockCart);
+      expect(result).toBeUndefined();
     });
   });
 

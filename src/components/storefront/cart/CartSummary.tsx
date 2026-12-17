@@ -7,19 +7,27 @@ import { cn } from "@/lib/utils";
 
 export interface CartSummaryProps {
   totalItems: number;
-  grandTotal: number;
   storeCount: number;
+  /** Tổng tiền hàng (BE `subtotal`). */
+  subtotal: number;
+  /** Tổng phí ship các shop (BE `totalShippingFee`). */
+  shippingFee: number;
+  /** Tổng thanh toán = subtotal + ship (BE `totalAmount`). */
+  totalAmount: number;
   isSubmitting?: boolean;
   onCheckout: () => void;
 }
 
 /**
- * Sticky summary ở /cart: tong tien + nut "Tien hanh thanh toan".
+ * Sticky summary ở /cart: tạm tính + phí ship + tổng thanh toán + nút checkout.
+ * Số liệu lấy nguyên từ BE (không tự tính) để khớp số tiền BE thu khi đặt hàng.
  */
 export function CartSummary({
   totalItems,
-  grandTotal,
   storeCount,
+  subtotal,
+  shippingFee,
+  totalAmount,
   isSubmitting = false,
   onCheckout,
 }: CartSummaryProps) {
@@ -47,6 +55,28 @@ export function CartSummary({
           <span className="text-outline">{t("shopCount", { count: storeCount })}</span>
           <span className="text-on-surface tabular-nums">{storeCount}</span>
         </div>
+        <div className="flex items-center justify-between font-body-sm">
+          <span className="text-outline">{t("subtotal")}</span>
+          <span className="text-on-surface tabular-nums" data-testid="cart-summary-subtotal">
+            {formatVND(subtotal)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between font-body-sm">
+          <span className="text-outline">{t("shippingFee")}</span>
+          <span
+            className={cn(
+              "tabular-nums",
+              shippingFee > 0 || totalItems === 0
+                ? "text-on-surface"
+                : "font-semibold text-secondary",
+            )}
+            data-testid="cart-summary-shipping"
+          >
+            {shippingFee > 0 || totalItems === 0
+              ? formatVND(shippingFee)
+              : t("freeShipping")}
+          </span>
+        </div>
       </div>
       <div className="flex items-center justify-between font-headline-md">
         <span className="text-on-surface">{t("grandTotal")}</span>
@@ -54,9 +84,16 @@ export function CartSummary({
           className="font-bold text-primary tabular-nums"
           data-testid="cart-summary-total"
         >
-          {formatVND(grandTotal)}
+          {formatVND(totalAmount)}
         </span>
       </div>
+      {totalItems > 0 ? (
+        <p className="font-label-sm text-outline">{t("shippingNote")}</p>
+      ) : (
+        <p className="font-label-sm text-error" role="status">
+          {t("noneSelected")}
+        </p>
+      )}
       <Button
         onClick={onCheckout}
         disabled={!canCheckout}

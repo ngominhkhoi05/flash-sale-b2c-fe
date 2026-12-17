@@ -418,8 +418,38 @@
           "CART_400_2": "Quantity must be greater than 0",
           "CART_403": "You don't have permission to modify this item",
           "CART_ITEM_404": "This item is no longer in your cart"
-        }
-      }
+        },
+        "cleared": "Cart cleared",
+        "variantChanged": "Variant changed"
+      },
+      "titleCount": "({count} items)",
+      "breadcrumbHome": "Home",
+      "subtotal": "Subtotal",
+      "shippingFee": "Shipping fee",
+      "freeShipping": "Free shipping",
+      "shippingNote": "Shipping is charged per shop. Vouchers are applied at checkout.",
+      "lowStock": "Only {count} left",
+      "storeBadge": {
+        "OfficialMall": "Official Mall",
+        "Mall": "Mall"
+      },
+      "clearAll": "Clear all",
+      "clearConfirmTitle": "Clear the whole cart?",
+      "clearConfirmDescription": "All {count} items will be removed from your cart. This cannot be undone.",
+      "clearConfirm": "Clear",
+      "cancel": "Cancel",
+      "selectAll": "Select all ({selected}/{total})",
+      "selectItem": "Select {name}",
+      "selectStore": "Select all items from {store}",
+      "noneSelected": "Please select items to check out",
+      "changeVariant": "Change variant: {name}",
+      "variantPickerTitle": "Choose a variant",
+      "currentVariant": "Current",
+      "outOfStock": "Out of stock",
+      "variantStock": "{count} left",
+      "variantQtyAdjusted": "Quantity will be reduced to {count} to match stock",
+      "variantLoadError": "Could not load variants",
+      "confirm": "Confirm"
     },
     "checkout": {
       "confirm": {

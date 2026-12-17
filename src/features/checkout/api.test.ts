@@ -866,3 +866,76 @@ describe("Batch D — cart vibeCareFeePerOrder (BE-4)", () => {
     expect((await getCheckout()).vibeCareFeePerOrder).toBe(15_000);
   });
 });
+
+// ── 2026-12-17: checkout chỉ các item được chọn ở /cart (?items=) ─────────
+describe("getCheckout(itemIds) — chỉ item đã chọn", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+  });
+
+  const baseItem = {
+    productId: 100,
+    productName: "Áo",
+    variantName: "M",
+    imageUrl: "https://example.com/a.jpg",
+    stockQuantity: 50,
+  };
+  const CART_2_ITEMS: BackendCartResponse = {
+    id: 1,
+    userId: 5,
+    storeGroups: [
+      {
+        storeId: 2,
+        storeName: "Shop ABC",
+        estimatedDeliveryLabel: "Ngày mai",
+        shippingMethodLabel: "Tiêu chuẩn",
+        shippingFee: 0,
+        items: [
+          { ...baseItem, id: 11, variantId: 41, price: 200_000, quantity: 1, itemSubtotal: 200_000 },
+          { ...baseItem, id: 12, variantId: 42, price: 150_000, quantity: 1, itemSubtotal: 150_000 },
+        ],
+        storeSubtotal: 350_000,
+      },
+    ],
+    subtotal: 350_000,
+    totalShippingFee: 0,
+    totalItems: 2,
+    totalAmount: 350_000,
+    grandTotal: 350_000,
+  };
+
+  function mockCartOnce() {
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url === "/api/v1/cart") return CART_2_ITEMS;
+      if (url === "/api/v1/users/addresses") return [];
+      return null;
+    });
+  }
+
+  it("không truyền itemIds -> giữ toàn bộ giỏ", async () => {
+    mockCartOnce();
+    const checkout = await getCheckout();
+    expect(checkout.shopGroups[0]?.items.map((i) => i.id)).toEqual([11, 12]);
+  });
+
+  it("chỉ giữ item được chọn và tính lại tạm tính/phí ship của shop", async () => {
+    mockCartOnce();
+    const checkout = await getCheckout([11]);
+    expect(checkout.shopGroups).toHaveLength(1);
+    expect(checkout.shopGroups[0]?.items.map((i) => i.id)).toEqual([11]);
+    // 200k < 300k -> mất freeship
+    expect(checkout.shopGroups[0]?.shopSubtotal).toBe(200_000);
+    expect(checkout.shopGroups[0]?.shippingFee).toBe(30_000);
+    expect(checkout.goodsSubtotal).toBe(200_000);
+    expect(checkout.shippingFee).toBe(30_000);
+    expect(checkout.totalItems).toBe(1);
+    expect(checkout.totalOrders).toBe(1);
+  });
+
+  it("id không còn trong giỏ (đã đặt) -> snapshot rỗng", async () => {
+    mockCartOnce();
+    const checkout = await getCheckout([999]);
+    expect(checkout.shopGroups).toEqual([]);
+    expect(checkout.totalItems).toBe(0);
+  });
+});

@@ -96,23 +96,68 @@ export function useUpdateCartItem(options?: {
 
 /**
  * useRemoveCartItem – mutation xóa 1 sản phẩm khỏi giỏ.
- * Backend trả về BackendCartResponse (full cart sau khi xóa).
+ * Backend trả về ApiResponse<Void> → invalidate ["cart"] để refetch.
  */
 export function useRemoveCartItem(options?: {
-  onSuccess?: (data: BackendCartResponse) => void;
+  onSuccess?: () => void;
   onError?: (error: unknown, variables: { itemId: number }) => void;
 }) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ itemId }: { itemId: number }) => removeCartItem(itemId),
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: cartKeys.all });
-      options?.onSuccess?.(data);
+      options?.onSuccess?.();
     },
     onError: (error, variables) => {
       console.error("[cart.useRemoveCartItem]", { error, variables });
       options?.onError?.(error, variables);
+    },
+  });
+}
+
+/**
+ * useChangeCartItemVariant – đổi phân loại (variant) của 1 dòng giỏ hàng.
+ *
+ * BE chưa có API đổi variant (PUT /cart/items/{id} chỉ nhận quantity) nên FE:
+ *   1. POST /cart/items {variantId mới, quantity}  — lỗi (hết hàng…) → dừng,
+ *      giỏ giữ nguyên.
+ *   2. DELETE /cart/items/{itemId cũ}.
+ * Nếu variant mới đã có trong giỏ, BE cộng dồn số lượng (hành vi addToCart).
+ * Không atomic: bước 2 lỗi → giỏ tạm có cả 2 dòng (refetch sẽ hiển thị đúng).
+ */
+export function useChangeCartItemVariant(options?: {
+  onSuccess?: () => void;
+  onError?: (
+    error: unknown,
+    variables: { itemId: number; variantId: number; quantity: number },
+  ) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      itemId,
+      variantId,
+      quantity,
+    }: {
+      itemId: number;
+      variantId: number;
+      quantity: number;
+    }) => {
+      await addToCart({ variantId, quantity });
+      await removeCartItem(itemId);
+    },
+    onSuccess: () => {
+      options?.onSuccess?.();
+    },
+    onError: (error, variables) => {
+      console.error("[cart.useChangeCartItemVariant]", { error, variables });
+      options?.onError?.(error, variables);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: cartKeys.all });
     },
   });
 }

@@ -78,14 +78,21 @@ const EMPTY_CHECKOUT_DATA: CheckoutData = {
   vibeCareFeePerOrder: 0,
 };
 
-export function CheckoutPageContent() {
+export interface CheckoutPageContentProps {
+  /** Cart item id chọn ở /cart (`?items=`); null/không truyền = cả giỏ. */
+  selectedItemIds?: number[] | null;
+}
+
+export function CheckoutPageContent({
+  selectedItemIds = null,
+}: CheckoutPageContentProps = {}) {
   const t = useTranslations("storefront.checkout");
   const tError = useTranslations("error");
   const router = useRouter();
   const flags = getCheckoutFeatureFlags();
 
   // ── Data fetching (chỉ API thật — Batch D: không dùng mock) ──────
-  const checkoutQuery = useCheckout();
+  const checkoutQuery = useCheckout(true, selectedItemIds);
   const data: CheckoutData = checkoutQuery.data ?? EMPTY_CHECKOUT_DATA;
 
   // ── Local UI state ─────────────────────────────────────────────

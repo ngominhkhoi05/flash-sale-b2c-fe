@@ -32,7 +32,7 @@ const mockSubmitOrder = vi.fn();
 const mockGetOrderForQr = vi.fn();
 
 vi.mock("./api", () => ({
-  getCheckout: () => mockGetCheckout(),
+  getCheckout: (...args: unknown[]) => mockGetCheckout(...args),
   getAddresses: () => mockGetAddresses(),
   getAvailableVouchers: (input: unknown) =>
     mockGetAvailableVouchers(input),
@@ -91,7 +91,8 @@ beforeEach(() => {
 describe("checkoutKeys", () => {
   it("builds canonical key shape", () => {
     expect(checkoutKeys.all).toEqual(["checkout"]);
-    expect(checkoutKeys.detail()).toEqual(["checkout", "detail"]);
+    expect(checkoutKeys.detail()).toEqual(["checkout", "detail", "all"]);
+    expect(checkoutKeys.detail([3, 1])).toEqual(["checkout", "detail", "3,1"]);
     expect(checkoutKeys.addresses()).toEqual(["checkout", "addresses"]);
     expect(checkoutKeys.vouchers("SHOP", 1)).toEqual([
       "checkout",
@@ -376,5 +377,16 @@ describe("useSubmitOrderMutation — COD (Batch D #5)", () => {
     expect(caught).toBeInstanceOf(CodConfirmationError);
     expect((caught as CodConfirmationError).orderCode).toBe("ORD-101");
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["cart"] });
+  });
+});
+
+describe("useCheckout(itemIds) — 2026-12-17", () => {
+  it("truyền itemIds xuống getCheckout và tách cache theo lựa chọn", async () => {
+    mockGetCheckout.mockResolvedValue(MOCK_CHECKOUT);
+    const { wrapper } = withQueryClient();
+    const { result } = renderHook(() => useCheckout(true, [11, 12]), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockGetCheckout).toHaveBeenLastCalledWith([11, 12]);
+    expect(checkoutKeys.detail([11, 12])).not.toEqual(checkoutKeys.detail());
   });
 });

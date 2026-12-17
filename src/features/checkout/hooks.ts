@@ -32,7 +32,9 @@ import type {
 
 export const checkoutKeys = {
   all: ["checkout"] as const,
-  detail: () => [...checkoutKeys.all, "detail"] as const,
+  /** itemIds = item chọn ở /cart; null/undefined = cả giỏ. */
+  detail: (itemIds?: number[] | null) =>
+    [...checkoutKeys.all, "detail", itemIds?.join(",") ?? "all"] as const,
   addresses: () => [...checkoutKeys.all, "addresses"] as const,
   vouchers: (scope: "SHOP" | "PLATFORM", storeId?: number) =>
     [...checkoutKeys.all, "vouchers", scope, storeId] as const,
@@ -43,11 +45,12 @@ export const checkoutKeys = {
 /**
  * useCheckout – lấy snapshot checkout (address, grouped items, totals).
  * TanStack Query cached 30s, invalidate khi có mutation.
+ * `itemIds`: chỉ thanh toán các cart item đã chọn ở /cart (null = cả giỏ).
  */
-export function useCheckout(enabled = true) {
+export function useCheckout(enabled = true, itemIds: number[] | null = null) {
   return useQuery<CheckoutData>({
-    queryKey: checkoutKeys.detail(),
-    queryFn: () => getCheckoutApi(),
+    queryKey: checkoutKeys.detail(itemIds),
+    queryFn: () => getCheckoutApi(itemIds),
     enabled,
     staleTime: 30_000,
   });
